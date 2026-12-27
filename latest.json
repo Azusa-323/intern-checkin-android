@@ -1,14 +1,14 @@
 {
-  "tag_name": "v1.2",
-  "body": "首页六个分组现在会平滑展开和收起，内容淡入淡出，箭头同步旋转。快速再次点击可从当前位置反向切换。系统关闭动画时直接切换。打卡计划和设置保持不变。\n",
+  "tag_name": "v1.3",
+  "body": "以「手动打卡与模拟」的展开和收起速度为基准，按各分组的实际高度和剩余移动距离调整动画时长。箭头保持统一旋转节奏。打卡设置和计划不变。\n",
   "draft": false,
   "prerelease": false,
   "assets": [
     {
-      "name": "Intern-1.2.apk",
+      "name": "Intern-1.3.apk",
       "state": "uploaded",
       "size": 66143,
-      "digest": "sha256:47d5dd09f92dbb8d6ae04cc1de721cdea85d5a469bb692983ae466f114952db1"
+      "digest": "sha256:a82c2b1f64328eda6984d61236d8fab7d8be54546ae43cde8127517f6d51bdbe"
     }
   ]
 }
