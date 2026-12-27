@@ -4,6 +4,12 @@
 
 [下载最新安装包](https://github.com/Azusa-323/intern-checkin-android/releases/latest) · [安装及权限指南](GUIDE.md)
 
+## v0.7 每日计划
+
+- 新安装完成或跳过教程后，自动打卡默认开启，周一至周日全选，时段为 08:30–21:00。升级时沿用已保存的开关和时间，未保存过开关的用户默认开启。
+- 展开「每日计划」，勾选每周打卡日后点「保存每日计划」。未选日期不安排自动任务，仍可手动执行。计划与推送设置分别保存。
+- 首页各分组默认收起。升级后首次打开显示本版更新公告，可在底部「关于与更新」再次查看。
+
 v0.6 起，打开主页会向 GitHub 查询最新正式版。发现新版时可查看更新说明并选择「下载更新」或「稍后再说」。也可点「检查更新」。查询不发送打卡记录、位置或 PushPlus 令牌。
 
 v0.6 使用新的本地签名。若旧版签名不同，无法直接覆盖安装。卸载会清空本地记录和设置，请先保存需要的信息。
@@ -12,7 +18,7 @@ v0.6 使用新的本地签名。若旧版签名不同，无法直接覆盖安装
 
 - 支持 Android 11 及以上。请先确认学校和实习单位允许使用此类辅助工具，并在真实到岗时使用。
 - 打开应用，按教程设置无障碍、通知和精确闹钟。小米手机还需手动核对自启动、后台弹出界面和省电策略。
-- 先在关闭自动执行的状态下运行模拟测试。模拟不会点击最终提交按钮。真实任务默认关闭，升级会保留原有设置。
+- 先在关闭自动执行的状态下运行模拟测试。模拟不会点击最终提交按钮。初次使用可在教程中先模拟，模拟本身不会开启自动任务。
 - 亮屏解锁时按倒计时执行。锁屏到点时等待解锁确认。后台管控可能延迟或中断任务，请以企业微信的实际记录为准。
 
 ## 适用范围与隐私
@@ -29,10 +35,10 @@ v0.6 使用新的本地签名。若旧版签名不同，无法直接覆盖安装
 ./build.ps1 -Tools 'D:/Android/sdk/build-tools/35.0.0' -Platform 'D:/Android/sdk/platforms/android-35'
 $tests = (Get-ChildItem tests/*.java).FullName
 javac -encoding UTF-8 -d checks Plan.java Policy.java GuideFlow.java Release.java $tests
-foreach ($name in 'PlanTest','PolicyTest','UnlockTest','GuideTest','ReleaseTest') {
+foreach ($name in 'PlanTest','PolicyTest','UnlockTest','GuideTest','ReleaseTest','WeekTest') {
     java -cp checks "cn.local.intern.$name"
     if ($LASTEXITCODE) { throw "Failed $name" }
 }
 ```
 
-构建输出为 `build/Intern.apk`。本地脚本生成测试密钥。自行编译的包无法覆盖安装签名不同的版本。仓库不包含原签名私钥。后续正式版请递增 versionCode，使用 v主版本.次版本 或带补丁号的标签，上传同签名的 Intern-版本号.apk。自动化测试覆盖版本比较、时间、定位文本、解锁和教程状态判断，仍需真机验证页面交互。
+构建输出为 `build/Intern.apk`。本地脚本生成测试密钥。自行编译的包无法覆盖安装签名不同的版本。仓库不包含原签名私钥。后续正式版请更新 res/values/announcement.xml 中的本版公告，递增 versionCode，使用 v主版本.次版本 或带补丁号的标签，上传同签名的 Intern-版本号.apk。自动化测试覆盖版本比较、时间、定位文本、解锁和教程状态判断，仍需真机验证页面交互。

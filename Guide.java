@@ -42,7 +42,11 @@ public class Guide extends Activity {
  protected void onPause(){handler.removeCallbacks(poll);super.onPause();}
  public void onRequestPermissionsResult(int code,String[] keys,int[] result){super.onRequestPermissionsResult(code,keys,result);refresh();}
  void move(int requested){page=step(requested);prefs.edit().putInt("introPage",page).apply();showPage();}
- void complete(){prefs.edit().putBoolean("introDone",true).remove("introPage").apply();finish();}
+ void complete(){
+  SharedPreferences.Editor edit=prefs.edit().putBoolean("introDone",true).remove("introPage");
+  if(!prefs.contains("enabled"))edit.putBoolean("enabled",true);
+  edit.apply();Wake.schedule(this);finish();
+ }
  void showPage(){
   body.removeAllViews();badge=null;rows=null;open=null;next=null;
   line(body,"实习打卡助手    /    使用教程      "+(page+1)+" / 5",14,blue(),4);
@@ -58,6 +62,7 @@ public class Guide extends Activity {
   "这些选项由手机系统管理。请在应用信息或系统设置中逐项检查，菜单名称可能随系统版本变化。",
   "先登录企业微信，确认能打开「工作台 → 学生实习 → 打卡」。定位权限由企业微信申请。模拟只检查页面和定位，不会点击提交。"};
   line(body,titles[page],26,ink(),25);line(body,tips[page],16,muted(),10);
+  if(!prefs.contains("enabled"))line(body,"完成或跳过教程后，默认每天 08:30–21:00 自动真实打卡。可在主页「每日计划」修改。",14,night?0xffffc983:0xff924400,10);
   if(prefs.getBoolean("enabled",false))line(body,"原有自动计划仍在运行。测试前请先到主页关闭自动执行并保存。",14,night?0xffffc983:0xff924400,10);
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(17),dp(14),dp(17),dp(18));
   card.setBackground(Ui.round(this,night?0xff1b2a3c:0xffffffff,18));add(body,card,18);
@@ -77,18 +82,18 @@ public class Guide extends Activity {
    next=btn("下一步",false,()->move(page+1));
   }else{
    rows=new TextView[4];for(int i=0;i<4;i++){final int k=i;rows[i]=line(card,"",15,blue(),0);rows[i].setGravity(Gravity.CENTER_VERTICAL);rows[i].setMinimumHeight(dp(48));rows[i].setOnClickListener(v->move(k));}
-   line(body,"点上方任一项可返回检查。模拟结束后回到主页查看运行日志。设置好时间后，打开「自动执行真实打卡」并保存才会启用每日任务。",15,muted(),16);
+   line(body,"点上方任一项可返回检查。模拟结束后请返回教程。点「完成，进入主页」后，可在「每日计划」选择日期和时间。",15,muted(),16);
    btn("开始模拟 · 不提交",true,()->{
     if(prefs.getBoolean("enabled",false)){Toast.makeText(this,"请先回主页关闭自动执行并保存",1).show();return;}
     if(Helper.live==null){move(0);return;}
     if(Helper.live.busy){Toast.makeText(this,"已有任务正在运行",0).show();return;}
-    complete();Helper.live.begin(true,true);
+    Helper.live.begin(true,true);
    });
    btn("完成，进入主页",false,this::complete);
   }
   if(page>0)btn("上一步",false,()->move(page-1));
   if(page<4)btn("暂时跳过，进入主页",false,this::complete);
-  line(body,"以后可从主页的「使用教程与权限检查」再次打开。",13,muted(),16);
+  line(body,"可从主页「权限与教程」再次打开。",13,muted(),16);
   refresh();screen.post(()->screen.scrollTo(0,0));
  }
  void refresh(){

@@ -14,9 +14,13 @@ public class Wake extends BroadcastReceiver {
  static void mark(Context c,String s){p(c).edit().putString(day(),s).commit();}
  static long now(){return System.currentTimeMillis();}
  static long time(Context c,String k,int d){return LocalDate.now().atStartOfDay().plusMinutes(p(c).getInt(k,d)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();}
+ static boolean plannedToday(Context c){
+  SharedPreferences a=p(c);
+  return a.getBoolean("enabled",false)&&Plan.selected(a.getInt("days",Plan.ALL),LocalDate.now().getDayOfWeek().getValue());
+ }
  static boolean due(Context c){
  SharedPreferences a=p(c);
- return a.getBoolean("enabled",false)&&state(c).isEmpty()&&now()>=time(c,"start",510)&&now()<time(c,"end",1260)&&now()>=a.getLong("later",0);
+ return plannedToday(c)&&state(c).isEmpty()&&now()>=time(c,"start",510)&&now()<time(c,"end",1260)&&now()>=a.getLong("later",0);
  }
  static void log(Context c,String s){
  SharedPreferences a=p(c); StringBuilder b=new StringBuilder(LocalDateTime.now().withNano(0).toString().replace('T',' ')+"  "+s+"\n");
@@ -55,8 +59,13 @@ public class Wake extends BroadcastReceiver {
  long t=0;
  if(a.getBoolean("enabled",false)){
  long start=time(c,"start",510),end=time(c,"end",1260);
- long tomorrow=Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()).plusDays(1).toInstant().toEpochMilli();
- t=Plan.next(now(),start,end,tomorrow,a.getLong("later",0),!state(c).isEmpty());
+ LocalDate today=LocalDate.now();
+ int offset=Plan.daysUntilNext(a.getInt("days",Plan.ALL),today.getDayOfWeek().getValue());
+ if(offset>0){
+  long nextDay=today.plusDays(offset).atStartOfDay().plusMinutes(a.getInt("start",510))
+    .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+  t=Plan.next(now(),start,end,nextDay,a.getLong("later",0),!plannedToday(c)||!state(c).isEmpty());
+ }
  }else if(probe>0)t=probe;
  long requested=target(c);
  if(requested>0&&requested<=now()&&(a.getLong("hold",0)==requested||Helper.live!=null&&Helper.live.busy)){
@@ -74,7 +83,7 @@ public class Wake extends BroadcastReceiver {
  static long target(Context c){
  SharedPreferences a=p(c);
  if(!a.getBoolean("enabled",false))return a.getLong("probe",0);
- if(!state(c).isEmpty())return 0;
+ if(!plannedToday(c)||!state(c).isEmpty())return 0;
  return Math.max(time(c,"start",510),a.getLong("later",0));
  }
  static boolean screenLocked(Context c){

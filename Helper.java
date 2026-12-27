@@ -101,6 +101,7 @@ public class Helper extends AccessibilityService {
  }
  void begin(boolean test,boolean immediate){begin(test,immediate,false);} void begin(boolean test,boolean immediate,boolean confirmed){
  if(busy)return;
+ if(!test&&!immediate&&!plannedToday(this))return;
  if(!test&&(!state(this).isEmpty()||now()>=time(this,"end",1260))){Toast.makeText(this,"今日已暂停、已完成或已截止",0).show();return;}
  if(locked()){a.edit().putBoolean("locked",true).apply();delay(this);return;}
  busy=true;warned=false;sim=test;manual=immediate;date=day();stage=-1;verified=date.equals(a.getString("checked",""));shot=false;run++;
@@ -118,6 +119,7 @@ public class Helper extends AccessibilityService {
  h.post(new Runnable(){public void run(){if(locked()){if(!manual){clear();a.edit().remove("later").apply();hold(Helper.this,target(Helper.this));schedule(Helper.this);}else stop("已锁屏");return;}if(now()>=deadline){launch();return;}t.setText("实习打卡 · "+((deadline-now()+999)/1000)+" 秒后执行");h.postDelayed(this,250);}});
  }
  void launch(){
+ if(!manual&&!sim&&!plannedToday(this)){clear();schedule(this);return;}
  h.removeCallbacksAndMessages(null);
  if(overlay!=null){getSystemService(WindowManager.class).removeView(overlay);overlay=null;}
  try{Intent i=getPackageManager().getLaunchIntentForPackage(WE);if(i==null){stop("未找到企业微信");return;}
@@ -169,7 +171,7 @@ public class Helper extends AccessibilityService {
  void step(){
  if(!busy)return;
  try{
- if(locked()||!date.equals(day())||now()>deadline||(!sim&&stage!=7&&(now()>=time(this,"end",1260)||(!manual&&!a.getBoolean("enabled",false))))){stop("任务停止，请检查时间与屏幕状态");return;}
+ if(locked()||!date.equals(day())||now()>deadline||(!sim&&stage!=7&&(now()>=time(this,"end",1260)||(!manual&&!plannedToday(this))))){stop("任务停止，请检查时间与屏幕状态");return;}
  AccessibilityNodeInfo root=getRootInActiveWindow();
  if(root==null||!WE.equals(String.valueOf(root.getPackageName()))){if(stage==0&&now()-since<20000){if(now()-since>4500&&now()-since<5050&&!warned){warned=true;tell(this,(sim?"模拟 · ":"")+"请在15秒内打开企业微信，助手将继续检查");}later(450);return;}stop(root==null?"无障碍未读取到窗口，请检查服务":"企业微信未到前台，请检查后台弹出权限");return;}
  nodes.clear();page=new StringBuilder();scan(root,0);
