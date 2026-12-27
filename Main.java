@@ -11,6 +11,18 @@ import java.time.*;
 import java.util.*;
 import static cn.local.intern.Wake.*;
 public class Main extends Activity {
+ static final String REPOSITORY="https://github.com/Azusa-323/intern-checkin-android";
+ void openRepository(){
+  try{
+   startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(REPOSITORY)).addCategory(Intent.CATEGORY_BROWSABLE));
+  }catch(ActivityNotFoundException | SecurityException e){
+   new AlertDialog.Builder(this).setTitle("无法打开 GitHub").setMessage(REPOSITORY)
+    .setPositiveButton("复制链接",(dialog,which)->{
+     getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("GitHub",REPOSITORY));
+     if(Build.VERSION.SDK_INT<33)Toast.makeText(this,"已复制仓库链接",Toast.LENGTH_SHORT).show();
+    }).setNegativeButton("关闭",null).show();
+  }
+ }
  LinearLayout box;SharedPreferences a;TextView status;boolean dark;
  int dp(int x){return (int)(getResources().getDisplayMetrics().density*x);}
  void add(View v){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(7);box.addView(v,lp);}
@@ -38,8 +50,9 @@ public class Main extends Activity {
  SharedPreferences.Editor clean=a.edit();for(String k:a.getAll().keySet())if(k.matches("[0-9]{4}-..-..")&&k.compareTo(LocalDate.now().minusDays(89).toString())<0)clean.remove(k);clean.apply();
  ScrollView sc=new ScrollView(this);box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(18),dp(24),dp(18),dp(56));sc.addView(box);setContentView(sc);
  sc.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets z=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(z.left,z.top,z.right,z.bottom);return in;});
- label("实习打卡助手  0.4",26);status=label("",16);status.setTextColor(dark?0xff99caff:0xff1454b8);
+ label("实习打卡助手  0.5",26);status=label("",16);status.setTextColor(dark?0xff99caff:0xff1454b8);
  button("使用教程与权限检查",()->startActivity(new Intent(this,Guide.class)));
+ button("GitHub 项目主页",this::openRepository);
  button("30 秒后模拟 · 不提交",()->{
  if(a.getBoolean("enabled",false)){dialog("请先暂停自动任务","关闭自动执行并保存后，再测试定时启动，以免实际提交。");return;}
  if(Helper.live==null||Helper.live.busy){dialog("暂时无法测试","请检查无障碍服务是否已连接或等待当前任务结束");return;}

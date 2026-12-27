@@ -2,7 +2,9 @@
 
 面向常州机电职业技术学院企业微信「学生实习」页面的个人项目。与学校、实习单位及企业微信无官方关联。
 
-[下载 v0.4 测试版](../../releases/tag/v0.4) · [安装及权限指南](GUIDE.md)
+[下载最新安装包](https://github.com/Azusa-323/intern-checkin-android/releases/latest) · [安装及权限指南](GUIDE.md)
+
+从 v0.5 起，点应用主页的「GitHub 项目主页」即可打开本仓库，查看源码、使用指南和版本更新。
 
 ## 使用前
 
