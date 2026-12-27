@@ -1,8 +1,5 @@
 package cn.local.intern;
 final class GuideFlow {
- static boolean firstInstall(boolean hasNotice,long installed,long updated,boolean hasIntro){
-  return !hasNotice&&installed==updated&&!hasIntro;
- }
  static boolean showNotice(String current,String seen){return !current.equals(seen);}
  static int step(int i){return Math.max(0,Math.min(i,4));}
  static boolean auto(boolean done,boolean restored){return !done&&!restored;}

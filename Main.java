@@ -47,8 +47,15 @@ public class Main extends Activity {
  long lastCheck = -60000;
  Release pending;
  AlertDialog updateDialog;
+ final UpdateInstaller installer=new UpdateInstaller(this);
+
+ protected void onActivityResult(int request,int result,Intent data){
+  super.onActivityResult(request,result,data);
+  if(request==UpdateInstaller.PERMISSION)installer.permissionResult();
+ }
 
  void checkUpdate(boolean manual){
+  if(installer.active())return;
   if(manual){
    manualCheck=true;
    Toast.makeText(this,"正在检查更新…",Toast.LENGTH_SHORT).show();
@@ -75,8 +82,8 @@ public class Main extends Activity {
   if(!resumed||notice!=null&&notice.isShowing())return;
   if(pending!=null)showUpdate();
   else if(notify&&failed)new AlertDialog.Builder(this).setTitle("检查更新失败")
-   .setMessage("暂时无法获取版本信息。请稍后重试，或到 GitHub 查看最新版本。")
-   .setPositiveButton("查看发布页",(d,i)->openLink(Release.HOME+"/releases/latest"))
+   .setMessage("暂时无法获取版本信息，请检查网络后重试。")
+   .setPositiveButton("重试",(d,i)->checkUpdate(true))
    .setNegativeButton("关闭",null).show();
   else if(notify)Toast.makeText(this,"当前已是最新版本 v"+version,Toast.LENGTH_SHORT).show();
  }
@@ -84,23 +91,27 @@ public class Main extends Activity {
  void showUpdate(){
   Release release=pending;
   pending=null;
-  boolean apk=release.link.endsWith(".apk");
+  if(!release.downloadable()){
+   dialog("更新暂不可用","暂未获取到完整的安装包信息，请稍后重新检查。");
+   return;
+  }
   updateDialog=new AlertDialog.Builder(this).setTitle("发现新版本 "+release.tag)
    .setMessage("当前版本 v"+version+(release.notes.isEmpty()?"":"\n\n"+release.notes)
-    +(apk?"\n\n将从 GitHub 下载 APK，下载后请打开安装包确认安装。":"\n\n请前往 GitHub 查看安装包。"))
-   .setPositiveButton(apk?"下载更新":"查看发布页",(d,i)->openLink(release.link))
+    +"\n\n将在应用内下载并校验安装包，再由系统确认安装。")
+   .setPositiveButton("下载并安装",(d,i)->installer.download(release))
    .setNegativeButton("稍后再说",null).show();
  }
 
  protected void onPause(){resumed=false;super.onPause();}
  protected void onDestroy(){
+  installer.cancel();
   if(notice!=null){notice.setOnDismissListener(null);notice.dismiss();}
   if(updateDialog!=null)updateDialog.dismiss();
   super.onDestroy();
  }
  protected void onResume(){
   super.onResume();resumed=true;schedule(this);refresh();
-  if(openingGuide){openingGuide=false;return;}
+  if(installer.active()){installer.resume();return;}
   if(!a.contains("enabled"))enabled.setChecked(false);
   else if(!initialized){enabled.setChecked(a.getBoolean("enabled",true));initialized=true;}
   resumeUpdates();
@@ -169,11 +180,10 @@ public class Main extends Activity {
  void announcement(){
   if(notice!=null&&notice.isShowing())return;
   notice=new AlertDialog.Builder(this).setTitle("更新公告  v"+version)
-   .setMessage(R.string.announcement).setPositiveButton("知道了",null).create();
+   .setMessage(R.string.announcement).setCancelable(false)
+   .setPositiveButton("知道了",(d,i)->a.edit().putString("noticeSeen",version).apply()).create();
   notice.setOnDismissListener(d->{
-   if(isFinishing()||isDestroyed()||isChangingConfigurations())return;
-   a.edit().putString("noticeSeen",version).apply();
-   if(resumed)resumeUpdates();
+   if(resumed&&!isFinishing()&&!isDestroyed()&&!isChangingConfigurations())resumeUpdates();
   });
   notice.show();
  }
@@ -181,6 +191,11 @@ public class Main extends Activity {
  void resumeUpdates(){
   if(notice!=null&&notice.isShowing())return;
   if(GuideFlow.showNotice(version,a.getString("noticeSeen",""))){announcement();return;}
+  if(openingGuide){
+   openingGuide=false;
+   startActivity(new Intent(this,Guide.class));
+   return;
+  }
   if(pending!=null)showUpdate();
   else if((updateDialog==null||!updateDialog.isShowing())&&SystemClock.elapsedRealtime()-lastCheck>=60000)
    checkUpdate(false);
@@ -194,8 +209,6 @@ public class Main extends Activity {
  try{
   android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),0);
   version=info.versionName;
-  if(GuideFlow.firstInstall(a.contains("noticeSeen"),info.firstInstallTime,info.lastUpdateTime,a.contains("introDone")))
-   a.edit().putString("noticeSeen",version).apply();
   if(!a.contains("enabled")&&a.getBoolean("introDone",false))a.edit().putBoolean("enabled",true).apply();
  }
  catch(android.content.pm.PackageManager.NameNotFoundException e){throw new IllegalStateException(e);}
@@ -272,7 +285,7 @@ public class Main extends Activity {
  button("GitHub 项目主页",()->openLink(Release.HOME));
  button("检查更新",()->checkUpdate(true));
 
- openingGuide=GuideFlow.auto(a.getBoolean("introDone",false),b!=null);
- if(openingGuide)startActivity(new Intent(this,Guide.class));
+ openingGuide=GuideFlow.auto(a.getBoolean("introDone",false),b!=null&&!GuideFlow.showNotice(version,a.getString("noticeSeen","")));
+
  }
 }

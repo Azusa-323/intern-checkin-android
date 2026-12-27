@@ -35,12 +35,12 @@ final class UpdateCheck {
         if (!Release.newer(tag, installed)) return null;
         String apk = "Intern-" + tag.substring(1) + ".apk";
         JSONArray files = json.getJSONArray("assets");
-        String asset = "";
+        String notes = json.optString("body", "").trim();
         for (int i = 0; i < files.length(); i++) {
             JSONObject file = files.getJSONObject(i);
             if (apk.equals(file.getString("name")) && "uploaded".equals(file.optString("state"))
-                    && file.optLong("size") > 0) asset = apk;
+                    && file.optLong("size") > 0) return new Release(tag, notes, apk, file.optLong("size"), file.optString("digest"));
         }
-        return new Release(tag, json.optString("body", "").trim(), asset);
+        return new Release(tag, notes, "");
     }
 }

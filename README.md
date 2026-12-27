@@ -4,13 +4,19 @@
 
 [下载最新安装包](https://github.com/Azusa-323/intern-checkin-android/releases/latest) · [安装及权限指南](GUIDE.md)
 
+## v0.8 应用内更新
+
+打开助手后先显示当前版本的公告，点「知道了」后不再自动弹出。新装、重装和覆盖升级都适用。公告随应用发布，无需联网。
+
+从 v0.8 开始，发现新版本后点「下载并安装」。助手在私有缓存中下载 GitHub 的 APK，核对大小、SHA-256、包名、版本和签名，再向系统安装器临时授权读取安装包。首次使用可能需要允许本应用安装未知应用。系统会要求你确认安装。旧版本升级到 v0.8 仍需沿用原下载方式。
+
 ## v0.7 每日计划
 
 - 新安装完成或跳过教程后，自动打卡默认开启，周一至周日全选，时段为 08:30–21:00。升级时沿用已保存的开关和时间，未保存过开关的用户默认开启。
 - 展开「每日计划」，勾选每周打卡日后点「保存每日计划」。未选日期不安排自动任务，仍可手动执行。计划与推送设置分别保存。
 - 首页各分组默认收起。升级后首次打开显示本版更新公告，可在底部「关于与更新」再次查看。
 
-v0.6 起，打开主页会向 GitHub 查询最新正式版。发现新版时可查看更新说明并选择「下载更新」或「稍后再说」。也可点「检查更新」。查询不发送打卡记录、位置或 PushPlus 令牌。
+v0.6 起，打开主页会向 GitHub 查询最新正式版。发现新版时可查看更新说明并选择下载或「稍后再说」。也可点「检查更新」。查询不发送打卡记录、位置或 PushPlus 令牌。
 
 v0.6 使用新的本地签名。若旧版签名不同，无法直接覆盖安装。卸载会清空本地记录和设置，请先保存需要的信息。
 
@@ -34,8 +40,8 @@ v0.6 使用新的本地签名。若旧版签名不同，无法直接覆盖安装
 ```powershell
 ./build.ps1 -Tools 'D:/Android/sdk/build-tools/35.0.0' -Platform 'D:/Android/sdk/platforms/android-35'
 $tests = (Get-ChildItem tests/*.java).FullName
-javac -encoding UTF-8 -d checks Plan.java Policy.java GuideFlow.java Release.java $tests
-foreach ($name in 'PlanTest','PolicyTest','UnlockTest','GuideTest','ReleaseTest','WeekTest') {
+javac -encoding UTF-8 -d checks Plan.java Policy.java GuideFlow.java Release.java ApkDownload.java $tests
+foreach ($name in 'PlanTest','PolicyTest','UnlockTest','GuideTest','ReleaseTest','WeekTest','DownloadTest') {
     java -cp checks "cn.local.intern.$name"
     if ($LASTEXITCODE) { throw "Failed $name" }
 }
