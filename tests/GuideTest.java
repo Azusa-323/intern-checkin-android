@@ -6,7 +6,10 @@ public class GuideTest{
   check(GuideFlow.showNotice("0.8",""));
   check(GuideFlow.showNotice("0.8","0.7"));
   check(!GuideFlow.showNotice("0.8","0.8"));
-  check(GuideFlow.auto(false,false));check(!GuideFlow.auto(true,false));check(!GuideFlow.auto(false,true));check(!GuideFlow.auto(true,true));
+  check(GuideFlow.destination(false,false)==GuideFlow.INTRO);
+  check(GuideFlow.destination(false,true)==GuideFlow.INTRO);
+  check(GuideFlow.destination(true,false)==GuideFlow.PRACTICE);
+  check(GuideFlow.destination(true,true)==GuideFlow.HOME);
   check(GuideFlow.step(-1)==0);check(GuideFlow.step(4)==4);check(GuideFlow.step(5)==5);check(GuideFlow.step(6)==5);check(GuideFlow.PAGES==6);check(GuideFlow.step(2)==2);
   for(int i=0;i<4;i++){
    boolean[] flags=new boolean[4];

@@ -28,6 +28,29 @@ final class Ui {
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
   lp.topMargin=dp(c,12);if(row.getChildCount()>0)lp.setMarginStart(dp(c,6));row.addView(b,lp);return b;
  }
+ static CheckBox[] weekdayFields(LinearLayout host,int saved){
+  Context c=host.getContext();
+
+  CheckBox[] days=new CheckBox[7];
+
+  LinearLayout row=null;
+  int columns=c.getResources().getConfiguration().screenWidthDp<360||
+    c.getResources().getConfiguration().fontScale>1.1f?2:3;
+  for(int i=0;i<7;i++){
+   if(i%columns==0){row=new LinearLayout(c);host.addView(row,-1,-2);}
+   CheckBox day=new CheckBox(c);
+   day.setText("周"+"一二三四五六日".charAt(i));day.setTextSize(15);
+   day.setChecked(Plan.selected(saved,i+1));day.setMinimumHeight(dp(c,48));
+   row.addView(day,new LinearLayout.LayoutParams(0,-2,1));
+   days[i]=day;
+  }
+  LinearLayout quick=new LinearLayout(c);host.addView(quick,-1,-2);
+  Ui.choice(quick,"全选").setOnClickListener(v->{for(CheckBox d:days)d.setChecked(true);});
+  Ui.choice(quick,"周一至周五").setOnClickListener(v->{for(int i=0;i<7;i++)days[i].setChecked(i<5);});
+  Ui.choice(quick,"清空").setOnClickListener(v->{for(CheckBox d:days)d.setChecked(false);});
+  return days;
+ }
+
  static boolean notifications(Context c){
   android.app.NotificationManager m=c.getSystemService(android.app.NotificationManager.class);
   android.app.NotificationChannel ch=m.getNotificationChannel("task");

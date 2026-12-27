@@ -56,6 +56,10 @@ public class Main extends Activity {
  }
  protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
+  if(request==Guide.REQUEST&&!a.getBoolean(GuideFlow.PLAN_SEEN,false)){
+   finish();
+   return;
+  }
   if(request==Guide.REQUEST&&result==RESULT_OK){
    if(planBody.getVisibility()!=View.VISIBLE)planHeader.performClick();
    home.post(()->home.smoothScrollTo(0,((View)planHeader.getParent()).getTop()-dp(8)));
@@ -127,7 +131,7 @@ public class Main extends Activity {
  }
  LinearLayout root;
  AlertDialog notice;
- boolean openingGuide,initialized;
+ boolean initialized;
  Switch enabled;
  View section(String title){
   box=root;
@@ -178,32 +182,26 @@ public class Main extends Activity {
   return head;
  }
 
- CheckBox[] weekdayFields(){
-  label("每周打卡日 · 可多选",15);
-  CheckBox[] days=new CheckBox[7];
-  int saved=a.getInt("days",Plan.ALL);
-  LinearLayout row=null;
-  int columns=getResources().getConfiguration().screenWidthDp<360||
-    getResources().getConfiguration().fontScale>1.1f?2:3;
-  for(int i=0;i<7;i++){
-   if(i%columns==0){row=new LinearLayout(this);add(row);}
-   CheckBox day=new CheckBox(this);
-   day.setText("周"+"一二三四五六日".charAt(i));day.setTextSize(15);
-   day.setChecked(Plan.selected(saved,i+1));day.setMinimumHeight(dp(48));
-   row.addView(day,new LinearLayout.LayoutParams(0,-2,1));
-   days[i]=day;
-  }
-  LinearLayout quick=new LinearLayout(this);add(quick);
-  Ui.choice(quick,"全选").setOnClickListener(v->{for(CheckBox d:days)d.setChecked(true);});
-  Ui.choice(quick,"周一至周五").setOnClickListener(v->{for(int i=0;i<7;i++)days[i].setChecked(i<5);});
-  Ui.choice(quick,"清空").setOnClickListener(v->{for(CheckBox d:days)d.setChecked(false);});
-  return days;
- }
-
  void announcement(){
   if(notice!=null&&notice.isShowing())return;
-  notice=new AlertDialog.Builder(this).setTitle("更新公告  v"+version)
-   .setMessage(R.string.announcement).setCancelable(false)
+  ScrollView history=new ScrollView(this);
+  LinearLayout list=new LinearLayout(this);
+  list.setOrientation(LinearLayout.VERTICAL);
+  list.setPadding(dp(24),dp(6),dp(24),dp(12));
+  history.addView(list);
+  String[] entries=getResources().getStringArray(R.array.history);
+  for(int i=0;i<entries.length;i+=2){
+   TextView heading=new TextView(this);
+   heading.setText(entries[i]);heading.setTextSize(17);
+   heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+   heading.setTextColor(dark?0xff99caff:0xff1655b5);
+   heading.setPadding(0,dp(15),0,dp(6));list.addView(heading);
+   TextView notes=new TextView(this);
+   notes.setText(entries[i+1]);notes.setTextSize(15);
+   notes.setLineSpacing(dp(3),1f);list.addView(notes);
+  }
+  notice=new AlertDialog.Builder(this).setTitle("更新公告")
+   .setView(history).setCancelable(false)
    .setPositiveButton("知道了",(d,i)->a.edit().putString("noticeSeen",version).apply()).create();
   notice.setOnDismissListener(d->{
    if(resumed&&!isFinishing()&&!isDestroyed()&&!isChangingConfigurations())resumeUpdates();
@@ -212,11 +210,11 @@ public class Main extends Activity {
  }
 
  void resumeUpdates(){
-  if(notice!=null&&notice.isShowing())return;
+  if(isFinishing()||isDestroyed()||notice!=null&&notice.isShowing())return;
   if(GuideFlow.showNotice(version,a.getString("noticeSeen",""))){announcement();return;}
-  if(openingGuide){
-   openingGuide=false;
-   tutorial(false);
+  int destination=GuideFlow.destination(a.getBoolean("introDone",false),a.getBoolean(GuideFlow.PLAN_SEEN,false));
+  if(destination!=GuideFlow.HOME){
+   tutorial(destination==GuideFlow.PRACTICE);
    return;
   }
   if(pending!=null)showUpdate();
@@ -244,11 +242,11 @@ public class Main extends Activity {
  status.setPadding(dp(16),dp(14),dp(16),dp(14));status.setLineSpacing(dp(4),1f);
 
  planHeader=section("每日计划");planBody=box;
- button("每日计划怎么设置？",()->tutorial(true));
  enabled=toggle("自动执行真实打卡","enabled");
  enabled.setChecked(a.getBoolean("enabled",true));
  label("亮屏时倒计时执行，锁屏时等解锁确认。星期仅限制自动打卡。",14);
- CheckBox[] days=weekdayFields();
+ label("每周打卡日 · 可多选",15);
+ CheckBox[] days=Ui.weekdayFields(box,a.getInt("days",Plan.ALL));
  EditText start=field("开始时间 · HH:mm",clock(a.getInt("start",510))),
   end=field("截止时间 · HH:mm",clock(a.getInt("end",1260))),
   retry=field("重试与推迟间隔 · 分钟",a.getInt("retry",10)+""),
@@ -310,7 +308,7 @@ public class Main extends Activity {
  button("GitHub 项目主页",()->openLink(Release.HOME));
  button("检查更新",()->checkUpdate(true));
 
- openingGuide=GuideFlow.auto(a.getBoolean("introDone",false),b!=null&&!GuideFlow.showNotice(version,a.getString("noticeSeen","")));
+
 
  }
 }

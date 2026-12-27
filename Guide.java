@@ -47,6 +47,9 @@ public class Guide extends Activity {
  public void onRequestPermissionsResult(int code,String[] keys,int[] result){super.onRequestPermissionsResult(code,keys,result);refresh();}
  void move(int requested){page=step(requested);prefs.edit().putInt("introPage",page).apply();showPage();}
  void complete(){
+  if(page!=PLAN&&!prefs.getBoolean(PLAN_SEEN,false)){move(PLAN);return;}
+  if(page==PLAN)prefs.edit().putBoolean(PLAN_SEEN,true).apply();
+  if(planOnly){finish();return;}
   SharedPreferences.Editor edit=prefs.edit().putBoolean("introDone",true).remove("introPage");
   if(!prefs.contains("enabled"))edit.putBoolean("enabled",true);
   edit.apply();Wake.schedule(this);finish();
@@ -65,9 +68,9 @@ public class Guide extends Activity {
   "允许精确闹钟可减少定时延迟。到点时如果手机还锁着，会等你解锁并确认后再运行。",
   "这些选项由手机系统管理。请在应用信息或系统设置中逐项检查，菜单名称可能随系统版本变化。",
   "先登录企业微信，确认能打开「工作台 → 学生实习 → 打卡」。定位权限由企业微信申请。模拟只检查页面和定位，不会点击提交。",
-  "以周一至周五、每天 08:30 开始为例。下面的示例不会改动你的设置。"};
+  "下面是练习区。可以放心点选和保存，练习不会修改真实计划或提交打卡。"};
   line(body,titles[page],26,ink(),25);line(body,tips[page],16,muted(),10);
-  if(!prefs.contains("enabled"))line(body,"完成或跳过教程后，默认每天 08:30–21:00 自动真实打卡。可在主页「每日计划」修改。",14,night?0xffffc983:0xff924400,10);
+  if(!prefs.contains("enabled"))line(body,"完成新手教程后，默认每天 08:30–21:00 自动真实打卡。可在主页「每日计划」修改。",14,night?0xffffc983:0xff924400,10);
   if(page!=PLAN&&prefs.getBoolean("enabled",false))line(body,"原有自动计划仍在运行。测试前请先到主页关闭自动执行并保存。",14,night?0xffffc983:0xff924400,10);
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(17),dp(14),dp(17),dp(18));
   card.setBackground(Ui.round(this,night?0xff1b2a3c:0xffffffff,18));add(body,card,18);
@@ -96,30 +99,54 @@ public class Guide extends Activity {
    });
    btn("下一步 · 设置每日计划",false,()->move(PLAN));
   }else{
-   String[][] steps={
-    {"1  展开每日计划","点下方「去设置每日计划」，助手会展开主页第一组。平时也可以直接点主页的「每日计划」。"},
-    {"2  打开自动打卡","确认「自动执行真实打卡」已打开。只想试用时，先关闭开关并保存，再到「手动打卡与模拟」点「模拟测试 · 不提交」。"},
-    {"3  勾选上班日","点「周一至周五」，确认周六、周日没有勾。周六也上班就单独勾上周六。自动打卡至少要选一天。"},
-    {"4  填写时间","开始填 08:30，截止填 21:00。用 24 小时制，开始要早于截止。截止时间是当天停止重试的时间，不会再打一次卡。"},
-    {"5  设置等待时间","「重试与推迟间隔」填 10，表示等 10 分钟再试。「倒计时」填 10，表示亮屏到点后等 10 秒再执行。锁屏时需解锁并确认。"},
-    {"6  保存并检查","点「保存每日计划」。看到「每日计划已保存」后，回到页面顶部，核对「自动打卡已开」、周一至周五、08:30–21:00 和「下次检查」。"}
-   };
-   for(int i=0;i<steps.length;i++){
-    line(card,steps[i][0],17,blue(),i==0?0:18).setTypeface(Typeface.DEFAULT_BOLD);
-    line(card,steps[i][1],15,ink(),5);
-   }
-   line(body,"如果现在就在打卡时段内，开启后可能很快开始倒计时。要暂停自动打卡，请关掉开关并再次保存。",15,night?0xffffc983:0xff924400,14);
-   if(!planOnly&&!prefs.contains("enabled"))line(body,"首次点「去设置每日计划」也会完成教程并启用默认计划。",14,muted(),10);
-   btn("去设置每日计划",true,()->{
-    setResult(RESULT_OK);
-    if(planOnly)finish();else complete();
-   });
-   if(!planOnly)btn("完成，进入主页",false,this::complete);
+   practice(card);
+   line(body,"回到主页后，请展开「每日计划」设置自己的时间并保存。核对主页顶部的开关、星期、时段和「下次检查」。要暂停时，关闭开关后也要保存。",15,ink(),16);
+   if(!prefs.contains("enabled"))line(body,"完成新手教程后会启用默认真实计划，若已在执行时段内，可能很快开始倒计时。",14,night?0xffffc983:0xff924400,12);
+   else if(prefs.getBoolean("enabled",false))line(body,"原有自动计划仍按已保存的设置运行。",14,muted(),12);
+   btn("已看完，返回主页",true,this::complete);
+   btn("已看完，去设置真实计划",false,()->{setResult(RESULT_OK);complete();});
   }
   if(!planOnly&&page>0)btn("上一步",false,()->move(page-1));
-  if(page<PLAN)btn("暂时跳过，进入主页",false,this::complete);
+  if(page<PLAN)btn(prefs.getBoolean(PLAN_SEEN,false)?"暂时跳过，进入主页":"跳过前面步骤，学习每日计划",false,this::complete);
   line(body,"可从主页「权限与教程」再次打开。",13,muted(),16);
   refresh();screen.post(()->screen.scrollTo(0,0));
+ }
+ EditText sampleField(LinearLayout card,String title,String example){
+  line(card,title,14,muted(),12);
+  EditText input=new EditText(this);
+  input.setSingleLine();input.setText(example);input.setSelectAllOnFocus(true);
+  add(card,input,4);return input;
+ }
+ void practice(LinearLayout card){
+  line(card,"每日计划  ·  练习区",19,blue(),0);
+  line(card,"① 打开下面的开关，试着安排工作日打卡。",15,ink(),12);
+  Switch enabled=new Switch(this);
+  enabled.setText("自动执行真实打卡（练习）");enabled.setMinimumHeight(dp(48));add(card,enabled,4);
+  line(card,"② 点「周一至周五」，看看周六、周日是否取消勾选。也可以逐天选择。",15,ink(),12);
+  line(card,"每周打卡日 · 可多选",15,muted(),12);
+  CheckBox[] days=Ui.weekdayFields(card,Plan.ALL);
+  line(card,"③ 试着把开始时间改成 08:30。截止时间是停止重试的时间，当晚不会再打一次卡。",15,ink(),20);
+  EditText start=sampleField(card,"开始时间 · HH:mm","09:00");
+  EditText end=sampleField(card,"截止时间 · HH:mm","21:00");
+  line(card,"④ 下面两个 10 的单位不同。推迟后等 10 分钟再试，亮屏到点后倒计时 10 秒。锁屏时要先解锁确认。",15,ink(),14);
+  EditText retry=sampleField(card,"重试与推迟间隔 · 分钟","10");
+  EditText count=sampleField(card,"倒计时 · 秒","10");
+  line(card,"⑤ 点「保存每日计划」预览结果。这里不会启动任务。",15,ink(),12);
+  Button save=Ui.button(this,"保存每日计划（练习）",true);add(card,save,10);
+  save.setOnClickListener(v->{
+   int mask=0;
+   for(int i=0;i<7;i++)if(days[i].isChecked())mask|=1<<i;
+   String result;
+   try{
+    result=Practice.preview(enabled.isChecked(),mask,start.getText().toString(),end.getText().toString(),
+      retry.getText().toString(),count.getText().toString());
+   }catch(IllegalArgumentException e){
+    new AlertDialog.Builder(this).setTitle("再试一次").setMessage(e.getMessage()).setPositiveButton("返回练习",null).show();
+    return;
+   }
+   new AlertDialog.Builder(this).setTitle("练习结果").setMessage(result+"\n\n真实计划没有改变。")
+    .setPositiveButton("知道了",null).show();
+  });
  }
  void refresh(){
   if(page==PLAN)return;

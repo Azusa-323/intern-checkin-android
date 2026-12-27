@@ -4,6 +4,10 @@
 
 [下载最新安装包](https://github.com/Azusa-323/intern-checkin-android/releases/latest) · [安装及权限指南](GUIDE.md)
 
+## v1.0 每日计划互动教学
+
+首次打开时阅读版本公告，再看一次每日计划教程。旧版仅记录整套教程的状态，升级后需确认新版练习页。练习区的保存只生成预览，不会修改原有计划。以后可在「权限与教程」中重看。历次版本说明在「关于与更新」→「更新公告」中离线查看。
+
 ## v0.10 更新备用地址
 
 检查更新依次尝试 GitHub Releases API、updates 分支的 latest.json 和发布附件 latest.json。安装包按 Release 附件、GitHub Contents API、raw.githubusercontent.com 的顺序下载。若全部失败，弹窗会按来源显示错误。所有地址均依赖 GitHub 网络可达性。安装前仍检查文件、版本与签名。
@@ -46,11 +50,11 @@ v0.6 使用新的本地签名。若旧版签名不同，无法直接覆盖安装
 ```powershell
 ./build.ps1 -Tools 'D:/Android/sdk/build-tools/35.0.0' -Platform 'D:/Android/sdk/platforms/android-35'
 $tests = (Get-ChildItem tests/*.java).FullName
-javac -encoding UTF-8 -d checks Plan.java Policy.java GuideFlow.java Release.java UpdateNetwork.java ApkDownload.java $tests
-foreach ($name in 'PlanTest','PolicyTest','UnlockTest','GuideTest','ReleaseTest','WeekTest','DownloadTest') {
+javac -encoding UTF-8 -d checks Plan.java Practice.java Policy.java GuideFlow.java Release.java UpdateNetwork.java ApkDownload.java $tests
+foreach ($name in 'PlanTest','PolicyTest','UnlockTest','GuideTest','ReleaseTest','WeekTest','DownloadTest','PracticeTest') {
     java -cp checks "cn.local.intern.$name"
     if ($LASTEXITCODE) { throw "Failed $name" }
 }
 ```
 
-构建输出为 `build/Intern.apk`。本地脚本生成测试密钥。自行编译的包无法覆盖安装签名不同的版本。仓库不包含原签名私钥。后续正式版请更新 res/values/announcement.xml 中的本版公告，递增 versionCode，使用 v主版本.次版本 或带补丁号的标签，上传同签名的 Intern-版本号.apk。自动化测试覆盖版本比较、时间、定位文本、解锁和教程状态判断，仍需真机验证页面交互。
+构建输出为 `build/Intern.apk`。本地脚本生成测试密钥。自行编译的包无法覆盖安装签名不同的版本。仓库不包含原签名私钥。后续正式版请在 res/values/announcement.xml 的 history 数组开头成对添加版本标题和本版说明，递增 versionCode，使用 v主版本.次版本 或带补丁号的标签，上传同签名的 Intern-版本号.apk。自动化测试覆盖版本比较、时间、定位文本、解锁和教程状态判断，仍需真机验证页面交互。
