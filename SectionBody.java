@@ -17,7 +17,8 @@ final class SectionBody extends LinearLayout {
     private final String title;
     private final Supplier<SectionBody> reference;
     private static final PathInterpolator EASING = new PathInterpolator(0.25f, 0f, 0.2f, 1f);
-    private int naturalHeight;
+    private static final PathInterpolator LONG_EASING = new PathInterpolator(0.28f, 0.05f, 0.3f, 1f);
+    private int naturalHeight, referenceHeight;
     private ValueAnimator motion;
     private boolean expanded;
     private float fraction;
@@ -53,7 +54,8 @@ final class SectionBody extends LinearLayout {
 
     private void render(float value) {
         fraction = value;
-        setAlpha(Math.min(1f, value * 1.6f));
+        arrow.setRotation(180f * value);
+        setAlpha(SectionTiming.opacity(value, naturalHeight, referenceHeight));
         requestLayout();
     }
 
@@ -63,7 +65,6 @@ final class SectionBody extends LinearLayout {
     }
 
     private void stopMotion() {
-        arrow.animate().cancel();
         if (motion == null) return;
         motion.removeAllListeners();
         motion.cancel();
@@ -80,20 +81,13 @@ final class SectionBody extends LinearLayout {
         float target = open ? 1f : 0f;
         int width = header.getWidth();
         if (width <= 0 || !ValueAnimator.areAnimatorsEnabled()) {
-            arrow.setRotation(180f * target);
             settleBody();
             return;
         }
 
-        // Every arrow covers the same angle, regardless of how tall its section is.
-        float rotation = 180f * target;
-        float turn = Math.abs(rotation - arrow.getRotation()) / 180f;
-        arrow.animate().rotation(rotation).setDuration(SectionTiming.duration(open, 1, 1, turn))
-                .setInterpolator(EASING).start();
-
         int height = contentHeight(width);
         SectionBody baseline = reference.get();
-        int referenceHeight = baseline == this ? height : baseline.contentHeight(width);
+        referenceHeight = baseline == this ? height : baseline.contentHeight(width);
         int duration = SectionTiming.duration(open, height, referenceHeight, Math.abs(target - fraction));
         if (duration == 0) {
             settleBody();
@@ -103,7 +97,7 @@ final class SectionBody extends LinearLayout {
         render(fraction);
         motion = ValueAnimator.ofFloat(fraction, target);
         motion.setDuration(duration);
-        motion.setInterpolator(EASING);
+        motion.setInterpolator(height > referenceHeight * 1.5f ? LONG_EASING : EASING);
         motion.addUpdateListener(a -> render((float)a.getAnimatedValue()));
         motion.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator animation) {
@@ -116,7 +110,6 @@ final class SectionBody extends LinearLayout {
 
     @Override protected void onDetachedFromWindow() {
         stopMotion();
-        arrow.setRotation(expanded ? 180f : 0f);
         settleBody();
         super.onDetachedFromWindow();
     }
