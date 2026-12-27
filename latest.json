@@ -1,14 +1,14 @@
 {
-  "tag_name": "v1.1",
-  "body": "• 解锁后的打卡和模拟确认弹窗改为居中圆角卡片，沿用首页按钮样式。确认按钮单独一行，推迟和跳过放在下方。\n• 更新公告的版本标题改为浅色模式黑字、深色模式白字。\n• 保留原有打卡、推迟和跳过逻辑。\n",
+  "tag_name": "v1.2",
+  "body": "首页六个分组现在会平滑展开和收起，内容淡入淡出，箭头同步旋转。快速再次点击可从当前位置反向切换。系统关闭动画时直接切换。打卡计划和设置保持不变。\n",
   "draft": false,
   "prerelease": false,
   "assets": [
     {
-      "name": "Intern-1.1.apk",
+      "name": "Intern-1.2.apk",
       "state": "uploaded",
-      "size": 66146,
-      "digest": "sha256:5ecf1bc081fd18f7ec3d77155de7e0818bcaf85c1094e7c5758e3b31a9f8c82e"
+      "size": 66143,
+      "digest": "sha256:47d5dd09f92dbb8d6ae04cc1de721cdea85d5a469bb692983ae466f114952db1"
     }
   ]
 }
