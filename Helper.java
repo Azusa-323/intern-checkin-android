@@ -188,7 +188,6 @@ public class Helper extends AccessibilityService {
  waitFor("页面识别失败，请检查学生实习入口");return;
  }
  if(has("打卡成功")||has("今日已打卡")){if(!sim)mark(this,"成功 · 页面");stop("页面已有成功提示，未点击");return;}
- if(!has("江苏柏泰集团有限公司")||!has("常州机电职业技")){waitFor("单位或打卡点不匹配");return;}
  if(!verified&&!sim){
  if(has("今日未打卡")||has("今日暂无打卡记录"))verified=true;
  else if(tap("打卡明细")||tap("点击查看打卡明细")){next(4,1200);return;}

@@ -11,15 +11,14 @@ import java.time.*;
 import java.util.*;
 import static cn.local.intern.Wake.*;
 public class Main extends Activity {
- static final String REPOSITORY="https://github.com/Azusa-323/intern-checkin-android";
- void openRepository(){
+ void openLink(String url){
   try{
-   startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(REPOSITORY)).addCategory(Intent.CATEGORY_BROWSABLE));
+   startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE));
   }catch(ActivityNotFoundException | SecurityException e){
-   new AlertDialog.Builder(this).setTitle("无法打开 GitHub").setMessage(REPOSITORY)
+   new AlertDialog.Builder(this).setTitle("无法打开 GitHub").setMessage(url)
     .setPositiveButton("复制链接",(dialog,which)->{
-     getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("GitHub",REPOSITORY));
-     if(Build.VERSION.SDK_INT<33)Toast.makeText(this,"已复制仓库链接",Toast.LENGTH_SHORT).show();
+     getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("GitHub",url));
+     if(Build.VERSION.SDK_INT<33)Toast.makeText(this,"已复制链接",Toast.LENGTH_SHORT).show();
     }).setNegativeButton("关闭",null).show();
   }
  }
@@ -43,16 +42,79 @@ public class Main extends Activity {
  for(int i=0;i<31;i++){LocalDate d=date.minusDays(i);if(a.getString(d.toString(),"").startsWith("成功")){if(i<date.getDayOfWeek().getValue())w++;if(i<date.getDayOfMonth())m++;}}
  status.setText("今日   "+(state(this).isEmpty()?"未完成":state(this))+"\n本周 "+w+" 天    本月 "+m+" 天   ·   本机记录\n"+(Helper.live==null?"无障碍未连接":"无障碍已连接")+"  ·  "+(Ui.notifications(this)?"通知已开":"通知已关")+"\n"+(a.getBoolean("enabled",false)?"自动任务已开":"自动任务已关")+"   "+clock(a.getInt("start",510))+" – "+clock(a.getInt("end",1260))+"\n"+summary(this)+"\n"+a.getString("history","暂无日志").split("\n")[0]);
  }
- protected void onResume(){super.onResume();schedule(this);refresh();}
+ String version;
+ boolean checking, manualCheck, resumed;
+ long lastCheck = -60000;
+ Release pending;
+ AlertDialog updateDialog;
+
+ void checkUpdate(boolean manual){
+  if(manual){
+   manualCheck=true;
+   Toast.makeText(this,"正在检查更新…",Toast.LENGTH_SHORT).show();
+  }
+  if(checking)return;
+  checking=true;
+  lastCheck=SystemClock.elapsedRealtime();
+  new Thread(()->{
+   try{
+    Release result=UpdateCheck.latest(version);
+    runOnUiThread(()->finishCheck(result,false));
+   }catch(Exception e){
+    runOnUiThread(()->finishCheck(null,true));
+   }
+  },"github-update").start();
+ }
+
+ void finishCheck(Release result,boolean failed){
+  checking=false;
+  if(isFinishing()||isDestroyed())return;
+  boolean notify=manualCheck;
+  manualCheck=false;
+  pending=result;
+  if(!resumed)return;
+  if(pending!=null)showUpdate();
+  else if(notify&&failed)new AlertDialog.Builder(this).setTitle("检查更新失败")
+   .setMessage("暂时无法获取版本信息。请稍后重试，或到 GitHub 查看最新版本。")
+   .setPositiveButton("查看发布页",(d,i)->openLink(Release.HOME+"/releases/latest"))
+   .setNegativeButton("关闭",null).show();
+  else if(notify)Toast.makeText(this,"当前已是最新版本 v"+version,Toast.LENGTH_SHORT).show();
+ }
+
+ void showUpdate(){
+  Release release=pending;
+  pending=null;
+  boolean apk=release.link.endsWith(".apk");
+  updateDialog=new AlertDialog.Builder(this).setTitle("发现新版本 "+release.tag)
+   .setMessage("当前版本 v"+version+(release.notes.isEmpty()?"":"\n\n"+release.notes)
+    +(apk?"\n\n将从 GitHub 下载 APK，下载后请打开安装包确认安装。":"\n\n请前往 GitHub 查看安装包。"))
+   .setPositiveButton(apk?"下载更新":"查看发布页",(d,i)->openLink(release.link))
+   .setNegativeButton("稍后再说",null).show();
+ }
+
+ protected void onPause(){resumed=false;super.onPause();}
+ protected void onDestroy(){
+  if(updateDialog!=null)updateDialog.dismiss();
+  super.onDestroy();
+ }
+ protected void onResume(){
+  super.onResume();resumed=true;schedule(this);refresh();
+  if(pending!=null)showUpdate();
+  else if((updateDialog==null||!updateDialog.isShowing())&&SystemClock.elapsedRealtime()-lastCheck>=60000)
+   checkUpdate(false);
+ }
  public void onCreate(Bundle b){
  super.onCreate(b);if(getActionBar()!=null)getActionBar().hide();
  a=p(this);dark=(getResources().getConfiguration().uiMode&48)==32;
  SharedPreferences.Editor clean=a.edit();for(String k:a.getAll().keySet())if(k.matches("[0-9]{4}-..-..")&&k.compareTo(LocalDate.now().minusDays(89).toString())<0)clean.remove(k);clean.apply();
  ScrollView sc=new ScrollView(this);box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(18),dp(24),dp(18),dp(56));sc.addView(box);setContentView(sc);
  sc.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets z=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(z.left,z.top,z.right,z.bottom);return in;});
- label("实习打卡助手  0.5",26);status=label("",16);status.setTextColor(dark?0xff99caff:0xff1454b8);
+ try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+ catch(android.content.pm.PackageManager.NameNotFoundException e){throw new IllegalStateException(e);}
+ label("实习打卡助手  "+version,26);status=label("",16);status.setTextColor(dark?0xff99caff:0xff1454b8);
  button("使用教程与权限检查",()->startActivity(new Intent(this,Guide.class)));
- button("GitHub 项目主页",this::openRepository);
+ button("GitHub 项目主页",()->openLink(Release.HOME));
+ button("检查更新",()->checkUpdate(true));
  button("30 秒后模拟 · 不提交",()->{
  if(a.getBoolean("enabled",false)){dialog("请先暂停自动任务","关闭自动执行并保存后，再测试定时启动，以免实际提交。");return;}
  if(Helper.live==null||Helper.live.busy){dialog("暂时无法测试","请检查无障碍服务是否已连接或等待当前任务结束");return;}

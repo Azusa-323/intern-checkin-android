@@ -4,7 +4,9 @@
 
 [下载最新安装包](https://github.com/Azusa-323/intern-checkin-android/releases/latest) · [安装及权限指南](GUIDE.md)
 
-从 v0.5 起，点应用主页的「GitHub 项目主页」即可打开本仓库，查看源码、使用指南和版本更新。
+v0.6 起，打开主页会向 GitHub 查询最新正式版。发现新版时可查看更新说明并选择「下载更新」或「稍后再说」。也可点「检查更新」。查询不发送打卡记录、位置或 PushPlus 令牌。
+
+v0.6 使用新的本地签名。若旧版签名不同，无法直接覆盖安装。卸载会清空本地记录和设置，请先保存需要的信息。
 
 ## 使用前
 
@@ -15,7 +17,7 @@
 
 ## 适用范围与隐私
 
-当前版本在 Helper.java 中匹配指定实习单位及校名开头的「常州机电职业技」，以兼容页面省略显示。打卡点全称为常州机电职业技术学院。单位或页面变化后可能无法识别。程序检查企业微信显示的定位状态，不修改定位。明细无法确认时需要人工核对。
+助手不限制实习单位或打卡点名称。刷新位置后，页面须明确显示正常及距离，例如「正常(距离0.18km)」。助手按定位文字判断，不读取按钮颜色，也不修改定位。明细无法确认时需要人工核对。
 
 无障碍服务会读取界面并模拟点击。可选的本地文字识别在内存中处理截图。配置 PushPlus 后，会向该服务发送令牌和任务摘要。令牌保存在本机应用私有文件中，未单独加密，请勿提交到仓库。
 
@@ -26,11 +28,11 @@
 ```powershell
 ./build.ps1 -Tools 'D:/Android/sdk/build-tools/35.0.0' -Platform 'D:/Android/sdk/platforms/android-35'
 $tests = (Get-ChildItem tests/*.java).FullName
-javac -encoding UTF-8 -d checks Plan.java Policy.java GuideFlow.java $tests
-foreach ($name in 'PlanTest','PolicyTest','UnlockTest','GuideTest') {
+javac -encoding UTF-8 -d checks Plan.java Policy.java GuideFlow.java Release.java $tests
+foreach ($name in 'PlanTest','PolicyTest','UnlockTest','GuideTest','ReleaseTest') {
     java -cp checks "cn.local.intern.$name"
     if ($LASTEXITCODE) { throw "Failed $name" }
 }
 ```
 
-构建输出为 `build/Intern.apk`。本地脚本生成测试密钥。自行编译的包无法覆盖安装签名不同的版本。仓库不包含原签名私钥。自动化测试覆盖时间、定位文本、解锁和教程状态判断，仍需真机验证页面交互。
+构建输出为 `build/Intern.apk`。本地脚本生成测试密钥。自行编译的包无法覆盖安装签名不同的版本。仓库不包含原签名私钥。后续正式版请递增 versionCode，使用 v主版本.次版本 或带补丁号的标签，上传同签名的 Intern-版本号.apk。自动化测试覆盖版本比较、时间、定位文本、解锁和教程状态判断，仍需真机验证页面交互。
