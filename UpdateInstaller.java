@@ -5,7 +5,9 @@ import android.content.*;
 import android.content.pm.*;
 import android.net.Uri;
 import android.provider.Settings;
-import android.widget.Toast;
+import android.widget.*;
+import android.view.Gravity;
+import android.content.res.ColorStateList;
 import java.io.*;
 import java.util.Arrays;
 
@@ -33,8 +35,34 @@ final class UpdateInstaller {
 
     void download(Release release) {
         if (active()) return;
+        int accent = Ui.dark(activity) ? 0xff99caff : 0xff185bc7;
+        LinearLayout content = new LinearLayout(activity);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int margin = Ui.dp(activity, 24);
+        content.setPadding(margin, Ui.dp(activity, 16), margin, Ui.dp(activity, 6));
+        LinearLayout row = new LinearLayout(activity);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        content.addView(row, -1, -2);
+        TextView status = new TextView(activity);
+        status.setTextSize(15);
+        status.setText("正在连接 GitHub…");
+        row.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView value = new TextView(activity);
+        value.setTextSize(16);
+        value.setTextColor(accent);
+        value.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        row.addView(value, -2, -2);
+        ProgressBar bar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgressTintList(ColorStateList.valueOf(accent));
+        bar.setIndeterminateTintList(ColorStateList.valueOf(accent));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(Ui.dark(activity) ? 0xff364861 : 0xffdce7f8));
+        bar.setIndeterminate(true);
+        LinearLayout.LayoutParams track = new LinearLayout.LayoutParams(-1, Ui.dp(activity, 16));
+        track.topMargin = Ui.dp(activity, 10);
+        content.addView(bar, track);
         progress = new AlertDialog.Builder(activity).setTitle("正在下载 " + release.tag)
-            .setMessage("正在连接 GitHub…").setCancelable(false)
+            .setView(content).setCancelable(false)
             .setNegativeButton("取消", (d, i) -> cancel()).show();
         worker = new Thread(() -> {
             Thread task = Thread.currentThread();
@@ -42,7 +70,17 @@ final class UpdateInstaller {
             try {
                 temp = File.createTempFile("update-", ".apk", activity.getCacheDir());
                 ApkDownload.fetch(release, temp, percent -> activity.runOnUiThread(() -> {
-                    if (worker == task) progress.setMessage(percent < 0 ? "正在切换到备用下载地址 " + (-percent) + "…" : percent == 100 ? "正在校验安装包…" : "已下载 " + percent + "%");
+                    if (worker != task) return;
+                    if (percent < 0) {
+                        bar.setIndeterminate(true);
+                        value.setText("");
+                        status.setText("正在连接备用地址 " + (-percent) + "…");
+                    } else {
+                        bar.setIndeterminate(false);
+                        bar.setProgress(percent);
+                        value.setText(percent + "%");
+                        status.setText(percent == 100 ? "正在校验安装包…" : "正在下载安装包");
+                    }
                 }));
                 verify(temp, release.tag);
                 File verified = temp;

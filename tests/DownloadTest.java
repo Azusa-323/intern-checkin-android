@@ -21,6 +21,12 @@ class DownloadTest {
         check(!new Release("v0.9","","Intern-0.9.apk",0,HASH).downloadable());
         check(!new Release("v0.9","","Intern-0.9.apk",Long.MAX_VALUE,HASH).downloadable());
         check(!new Release("v0.9","","",3,HASH).downloadable());
+        java.util.List<Integer> progress=new java.util.ArrayList<>();
+        InputStream chunks=new ByteArrayInputStream(new byte[]{97,98,99}){
+            public int read(byte[] b,int off,int len){return super.read(b,off,1);}
+        };
+        ApkDownload.copy(apk,chunks,new ByteArrayOutputStream(),progress::add);
+        check(progress.equals(java.util.Arrays.asList(33,66,100)));
         check(accepted("abc"));
         check(!accepted("abd"));
         check(!accepted("ab"));

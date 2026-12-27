@@ -49,8 +49,17 @@ public class Main extends Activity {
  AlertDialog updateDialog;
  final UpdateInstaller installer=new UpdateInstaller(this);
 
+ ScrollView home;
+ View planHeader,planBody;
+ void tutorial(boolean planOnly){
+  startActivityForResult(new Intent(this,Guide.class).putExtra(Guide.PLAN_ONLY,planOnly),Guide.REQUEST);
+ }
  protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
+  if(request==Guide.REQUEST&&result==RESULT_OK){
+   if(planBody.getVisibility()!=View.VISIBLE)planHeader.performClick();
+   home.post(()->home.smoothScrollTo(0,((View)planHeader.getParent()).getTop()-dp(8)));
+  }
   if(request==UpdateInstaller.PERMISSION)installer.permissionResult();
  }
 
@@ -120,7 +129,7 @@ public class Main extends Activity {
  AlertDialog notice;
  boolean openingGuide,initialized;
  Switch enabled;
- void section(String title){
+ View section(String title){
   box=root;
   LinearLayout card=new LinearLayout(this);
   card.setOrientation(LinearLayout.VERTICAL);
@@ -166,6 +175,7 @@ public class Main extends Activity {
    head.setContentDescription(title+(open?"，收起":"，展开"));
   });
   box=body;
+  return head;
  }
 
  CheckBox[] weekdayFields(){
@@ -206,7 +216,7 @@ public class Main extends Activity {
   if(GuideFlow.showNotice(version,a.getString("noticeSeen",""))){announcement();return;}
   if(openingGuide){
    openingGuide=false;
-   startActivity(new Intent(this,Guide.class));
+   tutorial(false);
    return;
   }
   if(pending!=null)showUpdate();
@@ -217,7 +227,7 @@ public class Main extends Activity {
  super.onCreate(b);if(getActionBar()!=null)getActionBar().hide();
  a=p(this);dark=(getResources().getConfiguration().uiMode&48)==32;
  SharedPreferences.Editor clean=a.edit();for(String k:a.getAll().keySet())if(k.matches("[0-9]{4}-..-..")&&k.compareTo(LocalDate.now().minusDays(89).toString())<0)clean.remove(k);clean.apply();
- ScrollView sc=new ScrollView(this);box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(18),dp(24),dp(18),dp(56));sc.addView(box);setContentView(sc);
+ ScrollView sc=new ScrollView(this);home=sc;box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(18),dp(24),dp(18),dp(56));sc.addView(box);setContentView(sc);
  sc.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets z=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(z.left,z.top,z.right,z.bottom);return in;});
  try{
   android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),0);
@@ -233,7 +243,8 @@ public class Main extends Activity {
  status.setBackground(Ui.round(this,dark?0xff193354:0xffe1edff,16));
  status.setPadding(dp(16),dp(14),dp(16),dp(14));status.setLineSpacing(dp(4),1f);
 
- section("每日计划");
+ planHeader=section("每日计划");planBody=box;
+ button("每日计划怎么设置？",()->tutorial(true));
  enabled=toggle("自动执行真实打卡","enabled");
  enabled.setChecked(a.getBoolean("enabled",true));
  label("亮屏时倒计时执行，锁屏时等解锁确认。星期仅限制自动打卡。",14);
@@ -286,7 +297,8 @@ public class Main extends Activity {
  });
  button("测试通知",()->tell(this,"通知测试成功"));
  section("权限与教程");
- button("使用教程与权限检查",()->startActivity(new Intent(this,Guide.class)));
+ button("使用教程与权限检查",()->tutorial(false));
+ button("每日计划使用教程",()->tutorial(true));
  label("请先运行模拟测试。无障碍将读取并操作企业微信实习页面。小米系统请在应用信息中开启自启动、后台弹出界面，并将省电策略设为无限制。",15);
  button("无障碍设置",()->settings(Settings.ACTION_ACCESSIBILITY_SETTINGS));
  button("通知权限",()->Ui.notificationSettings(this));

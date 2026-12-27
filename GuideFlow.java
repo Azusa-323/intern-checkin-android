@@ -1,7 +1,8 @@
 package cn.local.intern;
 final class GuideFlow {
  static boolean showNotice(String current,String seen){return !current.equals(seen);}
- static int step(int i){return Math.max(0,Math.min(i,4));}
+ static final int PLAN=5, PAGES=PLAN+1;
+ static int step(int i){return Math.max(0,Math.min(i,PLAN));}
  static boolean auto(boolean done,boolean restored){return !done&&!restored;}
  static String[] names={"无障碍服务","任务通知","精确闹钟","小米后台设置","首次模拟"};
  static String state(int i,boolean service,boolean notify,boolean precise,boolean manual){
