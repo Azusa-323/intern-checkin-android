@@ -51,7 +51,7 @@ public class Main extends Activity {
 
  ScrollView home;
  View planHeader;
- SectionBody planBody;
+ SectionBody planBody,manualBody;
  void tutorial(boolean planOnly){
   startActivityForResult(new Intent(this,Guide.class).putExtra(Guide.PLAN_ONLY,planOnly),Guide.REQUEST);
  }
@@ -165,7 +165,7 @@ public class Main extends Activity {
   LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(iconSize,iconSize);
   iconParams.setMarginStart(dp(4));
   head.addView(arrow,iconParams);
-  SectionBody body=new SectionBody(this,title,head,action,arrow);
+  SectionBody body=new SectionBody(this,title,head,action,arrow,()->manualBody);
   body.setPadding(dp(14),0,dp(14),dp(16));
   card.addView(body,-1,-2);
   box=body;
@@ -262,6 +262,7 @@ public class Main extends Activity {
   }
  });
  section("手动打卡与模拟");
+ manualBody=(SectionBody)box;
  button("30 秒后模拟 · 不提交",()->{
  if(a.getBoolean("enabled",false)){dialog("请先暂停自动任务","关闭自动执行并保存后，再测试定时启动，以免实际提交。");return;}
  if(Helper.live==null||Helper.live.busy){dialog("暂时无法测试","请检查无障碍服务是否已连接或等待当前任务结束");return;}

@@ -50,8 +50,8 @@ v0.6 使用新的本地签名。若旧版签名不同，无法直接覆盖安装
 ```powershell
 ./build.ps1 -Tools 'D:/Android/sdk/build-tools/35.0.0' -Platform 'D:/Android/sdk/platforms/android-35'
 $tests = (Get-ChildItem tests/*.java).FullName
-javac -encoding UTF-8 -d checks Plan.java Practice.java Policy.java GuideFlow.java Release.java UpdateNetwork.java ApkDownload.java $tests
-foreach ($name in 'PlanTest','PolicyTest','UnlockTest','GuideTest','ReleaseTest','WeekTest','DownloadTest','PracticeTest') {
+javac -encoding UTF-8 -d checks Plan.java SectionTiming.java Practice.java Policy.java GuideFlow.java Release.java UpdateNetwork.java ApkDownload.java $tests
+foreach ($name in 'PlanTest','PolicyTest','UnlockTest','GuideTest','ReleaseTest','WeekTest','DownloadTest','PracticeTest','SectionTimingTest') {
     java -cp checks "cn.local.intern.$name"
     if ($LASTEXITCODE) { throw "Failed $name" }
 }
