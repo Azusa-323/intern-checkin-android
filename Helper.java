@@ -61,12 +61,49 @@ public class Helper extends AccessibilityService {
  void ask(boolean test,long expected,long end){
  if(busy||locked())return;
  busy=true;asking=true;sim=test;manual=false;stage=-2;
- overlay=new LinearLayout(this);overlay.setOrientation(1);overlay.setPadding(32,38,32,38);overlay.setBackgroundColor(0xff153664);
- TextView title=new TextView(this);title.setTextColor(Color.WHITE);title.setTextSize(19);title.setGravity(17);
- title.setText(test?"模拟测试已到时间，是否运行？\n不会提交打卡":"已到打卡时间，确认运行？\n确认后将尝试真实打卡");overlay.addView(title);
- LinearLayout row=new LinearLayout(this);overlay.addView(row);
- for(String label:test?new String[]{"确认模拟","取消"}:new String[]{"确认运行","推迟"+a.getInt("retry",10)+"分","今天跳过"}){
- Button b=Ui.choice(row,label);
+ boolean night=Ui.dark(this);
+ int inset=Ui.dp(this,12),pad=Ui.dp(this,20);
+ overlay=new LinearLayout(this);
+ overlay.setPadding(inset,inset,inset,inset);
+ overlay.setClipToPadding(false);
+ ScrollView panel=new ScrollView(this);
+ panel.setBackground(Ui.round(this,night?0xff192737:Color.WHITE,24));
+ panel.setClipToOutline(true);
+ panel.setElevation(Ui.dp(this,6));
+ overlay.addView(panel,-1,-2);
+ LinearLayout card=new LinearLayout(this);
+ card.setOrientation(LinearLayout.VERTICAL);
+ card.setPadding(pad,Ui.dp(this,24),pad,pad);
+ panel.addView(card,-1,-2);
+ TextView title=new TextView(this);
+ title.setText(test?"模拟测试时间到了":"打卡时间到了");
+ title.setTypeface(Typeface.DEFAULT_BOLD);
+ title.setTextSize(21);title.setGravity(Gravity.CENTER);
+ title.setTextColor(night?0xffedf3ff:0xff162f51);
+ card.addView(title,-1,-2);
+ TextView detail=new TextView(this);
+ detail.setText(test?"只检查页面和定位，不会提交打卡。":"确认后将打开企业微信，尝试提交真实打卡。");
+ detail.setTextColor(night?0xffc0cde1:0xff415673);
+ detail.setLineSpacing(Ui.dp(this,2),1f);
+ detail.setTextSize(15);detail.setGravity(Gravity.CENTER);
+ detail.setPadding(0,Ui.dp(this,8),0,pad);
+ card.addView(detail,-1,-2);
+ LinearLayout secondary=new LinearLayout(this);
+ boolean stack=getResources().getConfiguration().fontScale>1.25f||
+   getResources().getConfiguration().screenWidthDp<340;
+ if(stack)secondary.setOrientation(LinearLayout.VERTICAL);
+ for(String label:test?new String[]{"确认模拟","取消"}:new String[]{"确认运行","推迟"+a.getInt("retry",10)+"分钟","今天跳过"}){
+ boolean primary=label.startsWith("确认");
+ Button b=Ui.button(this,label,primary);
+ if(primary)card.addView(b,-1,-2);
+ else{
+  b.setTextSize(15);
+  b.setPadding(Ui.dp(this,4),Ui.dp(this,8),Ui.dp(this,4),Ui.dp(this,8));
+  LinearLayout.LayoutParams item=stack?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,1);
+  item.topMargin=Ui.dp(this,10);
+  if(!stack&&secondary.getChildCount()>0)item.setMarginStart(Ui.dp(this,10));
+  secondary.addView(b,item);
+ }
  b.setOnClickListener(v->{
  if(!asking)return;
  if(locked()||target(this)!=expected||now()<expected||now()>=end||test==a.getBoolean("enabled",false)){clear();schedule(this);return;}
@@ -82,7 +119,10 @@ public class Helper extends AccessibilityService {
  schedule(this);
  });
  }
- WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-1,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.CENTER;
+ card.addView(secondary,-1,-2);
+ int width=Math.min(Ui.dp(this,400),getResources().getDisplayMetrics().widthPixels-Ui.dp(this,16));
+ WindowManager.LayoutParams lp=new WindowManager.LayoutParams(width,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
+ lp.gravity=Gravity.CENTER;
  try{getSystemService(WindowManager.class).addView(overlay,lp);}catch(Exception e){clear();tell(this,"确认窗口未显示，请检查无障碍");return;}
  log(this,"已弹窗，等待确认");
  h.post(new Runnable(){public void run(){

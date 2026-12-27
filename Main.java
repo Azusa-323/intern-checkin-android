@@ -194,7 +194,7 @@ public class Main extends Activity {
    TextView heading=new TextView(this);
    heading.setText(entries[i]);heading.setTextSize(17);
    heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-   heading.setTextColor(dark?0xff99caff:0xff1655b5);
+   heading.setTextColor(dark?android.graphics.Color.WHITE:android.graphics.Color.BLACK);
    heading.setPadding(0,dp(15),0,dp(6));list.addView(heading);
    TextView notes=new TextView(this);
    notes.setText(entries[i+1]);notes.setTextSize(15);
