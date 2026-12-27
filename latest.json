@@ -1,0 +1,14 @@
+{
+  "tag_name": "v0.10",
+  "body": "• 更新检查和应用内下载各增加两个备用地址，连接失败时自动切换。\n• 各地址都失败时显示域名和原因，区分超时、限流、下载不完整和校验失败。\n• 首页分组箭头更小、更细，整行仍可点击。\n\n若旧版下载失败，可直接安装 Intern-0.10.apk 覆盖升级。所有更新地址均由 GitHub 提供，受网络可达性影响。\n",
+  "draft": false,
+  "prerelease": false,
+  "assets": [
+    {
+      "name": "Intern-0.10.apk",
+      "state": "uploaded",
+      "size": 57953,
+      "digest": "sha256:35a9f38a7ac0495ad1d67e658c58425c507ecdd95ae76b27edce5060ca107fa8"
+    }
+  ]
+}
