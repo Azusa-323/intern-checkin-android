@@ -29,6 +29,14 @@ class DownloadTest {
         check(ApkDownload.allowed(new URL("https://release-assets.githubusercontent.com/file")));
         for(String url:new String[]{"http://github.com","https://github.com.example.org","https://github.com:8443","https://user@github.com","https://example.org"})
             check(!ApkDownload.allowed(new URL(url)));
+        check(UpdateNetwork.sources(null).length==3);
+        check(UpdateNetwork.sources(apk).length==3);
+        for(String source:UpdateNetwork.sources(apk))check(ApkDownload.allowed(new URL(source)));
+        for(String source:UpdateNetwork.sources(null))check(ApkDownload.allowed(new URL(source)));
+        check(UpdateNetwork.http(403,"0").getMessage().contains("受限"));
+        check(UpdateNetwork.http(429,null).getMessage().contains("受限"));
+        check(UpdateNetwork.reason(new java.net.UnknownHostException()).contains("解析"));
+        check(UpdateNetwork.reason(new java.net.SocketTimeoutException()).contains("超时"));
         Thread.currentThread().interrupt();
         try{check(!accepted("abc"));}finally{Thread.interrupted();}
         System.out.println("Download checks PASS: "+checks);

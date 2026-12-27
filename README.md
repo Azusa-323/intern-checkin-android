@@ -4,6 +4,12 @@
 
 [下载最新安装包](https://github.com/Azusa-323/intern-checkin-android/releases/latest) · [安装及权限指南](GUIDE.md)
 
+## v0.10 更新备用地址
+
+检查更新依次尝试 GitHub Releases API、updates 分支的 latest.json 和发布附件 latest.json。安装包按 Release 附件、GitHub Contents API、raw.githubusercontent.com 的顺序下载。若全部失败，弹窗会按来源显示错误。所有地址均依赖 GitHub 网络可达性。安装前仍检查文件、版本与签名。
+
+维护备用地址时，在 updates 分支放入同一份签名 APK 和 latest.json，同时将这两个文件上传到正式 Release。latest.json 沿用 GitHub Release 字段，包括 tag_name、body、draft、prerelease 以及 assets 中 APK 的 name、size、state 和 digest（sha256 前缀）。请使用同一份 APK 计算摘要并发布，切勿上传签名密钥。
+
 ## v0.8 应用内更新
 
 打开助手后先显示当前版本的公告，点「知道了」后不再自动弹出。新装、重装和覆盖升级都适用。公告随应用发布，无需联网。
@@ -40,7 +46,7 @@ v0.6 使用新的本地签名。若旧版签名不同，无法直接覆盖安装
 ```powershell
 ./build.ps1 -Tools 'D:/Android/sdk/build-tools/35.0.0' -Platform 'D:/Android/sdk/platforms/android-35'
 $tests = (Get-ChildItem tests/*.java).FullName
-javac -encoding UTF-8 -d checks Plan.java Policy.java GuideFlow.java Release.java ApkDownload.java $tests
+javac -encoding UTF-8 -d checks Plan.java Policy.java GuideFlow.java Release.java UpdateNetwork.java ApkDownload.java $tests
 foreach ($name in 'PlanTest','PolicyTest','UnlockTest','GuideTest','ReleaseTest','WeekTest','DownloadTest') {
     java -cp checks "cn.local.intern.$name"
     if ($LASTEXITCODE) { throw "Failed $name" }

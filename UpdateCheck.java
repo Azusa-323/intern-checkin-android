@@ -1,32 +1,31 @@
 package cn.local.intern;
 
 import java.io.*;
-import java.net.*;
 import org.json.*;
 
 final class UpdateCheck {
-    static Release latest(String installed) throws IOException, JSONException {
-        HttpURLConnection c = (HttpURLConnection) new URL(Release.API).openConnection();
-        try {
-            c.setConnectTimeout(6000);
-            c.setReadTimeout(8000);
-            c.setUseCaches(false);
-            c.setInstanceFollowRedirects(false);
-            c.setRequestProperty("User-Agent", "InternCheckin/" + installed);
-            c.setRequestProperty("Accept", "application/vnd.github+json");
-            if (c.getResponseCode() != 200) throw new IOException("Release unavailable");
-            try (InputStream in = c.getInputStream()) {
+    static Release latest(String installed) throws IOException {
+        return latestFrom(installed, UpdateNetwork.sources(null));
+    }
+
+    static Release latestFrom(String installed, String[] sources) throws IOException {
+        StringBuilder errors = new StringBuilder();
+        for (String source : sources) {
+            try (InputStream in = ApkDownload.open(source)) {
                 ByteArrayOutputStream data = new ByteArrayOutputStream();
                 byte[] buffer = new byte[4096];
                 for (int n; (n = in.read(buffer)) != -1;) {
-                    if (data.size() + n > 524288) throw new IOException("Release too large");
+                    if (data.size() + n > 524288) throw new UpdateNetwork.Failure("版本信息过大");
                     data.write(buffer, 0, n);
                 }
-                return parse(new JSONObject(data.toString("UTF-8")), installed);
+                Release result = parse(new JSONObject(data.toString("UTF-8")), installed);
+                if (result != null && !result.downloadable()) throw new UpdateNetwork.Failure("缺少安装包校验信息");
+                return result;
+            } catch (IOException | JSONException | IllegalArgumentException e) {
+                UpdateNetwork.record(errors, source, e);
             }
-        } finally {
-            c.disconnect();
         }
+        throw new UpdateNetwork.Failure(errors.toString());
     }
 
     static Release parse(JSONObject json, String installed) throws JSONException {

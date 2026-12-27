@@ -42,7 +42,7 @@ final class UpdateInstaller {
             try {
                 temp = File.createTempFile("update-", ".apk", activity.getCacheDir());
                 ApkDownload.fetch(release, temp, percent -> activity.runOnUiThread(() -> {
-                    if (worker == task) progress.setMessage(percent == 100 ? "正在校验安装包…" : "已下载 " + percent + "%");
+                    if (worker == task) progress.setMessage(percent < 0 ? "正在切换到备用下载地址 " + (-percent) + "…" : percent == 100 ? "正在校验安装包…" : "已下载 " + percent + "%");
                 }));
                 verify(temp, release.tag);
                 File verified = temp;
@@ -60,7 +60,7 @@ final class UpdateInstaller {
             } catch (Exception e) {
                 if (temp != null) temp.delete();
                 String reason = e instanceof SecurityException ? "包名、版本或签名不匹配，已停止安装。"
-                    : "未能下载完整且校验通过的安装包，请检查网络后重试。";
+                    : "无法完成下载。\n\n" + UpdateNetwork.reason(e);
                 activity.runOnUiThread(() -> failure(task, release, reason));
             }
         }, "apk-download");

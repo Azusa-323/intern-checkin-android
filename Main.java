@@ -66,14 +66,14 @@ public class Main extends Activity {
   new Thread(()->{
    try{
     Release result=UpdateCheck.latest(version);
-    runOnUiThread(()->finishCheck(result,false));
+    runOnUiThread(()->finishCheck(result,null));
    }catch(Exception e){
-    runOnUiThread(()->finishCheck(null,true));
+    runOnUiThread(()->finishCheck(null,UpdateNetwork.reason(e)));
    }
   },"github-update").start();
  }
 
- void finishCheck(Release result,boolean failed){
+ void finishCheck(Release result,String error){
   checking=false;
   if(isFinishing()||isDestroyed())return;
   boolean notify=manualCheck;
@@ -81,8 +81,8 @@ public class Main extends Activity {
   pending=result;
   if(!resumed||notice!=null&&notice.isShowing())return;
   if(pending!=null)showUpdate();
-  else if(notify&&failed)new AlertDialog.Builder(this).setTitle("检查更新失败")
-   .setMessage("暂时无法获取版本信息，请检查网络后重试。")
+  else if(notify&&error!=null)new AlertDialog.Builder(this).setTitle("检查更新失败")
+   .setMessage("未能获取版本信息。\n\n"+error+"\n\n请稍后重试或切换网络。")
    .setPositiveButton("重试",(d,i)->checkUpdate(true))
    .setNegativeButton("关闭",null).show();
   else if(notify)Toast.makeText(this,"当前已是最新版本 v"+version,Toast.LENGTH_SHORT).show();
@@ -147,9 +147,9 @@ public class Main extends Activity {
   arrow.setImageResource(R.drawable.chevron_down);
   arrow.setColorFilter(action.getCurrentTextColor());
   arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-  int iconSize=Math.round(action.getTextSize()*1.3f);
+  int iconSize=Math.round(action.getTextSize()*0.95f);
   LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(iconSize,iconSize);
-  iconParams.setMarginStart(dp(5));
+  iconParams.setMarginStart(dp(4));
   head.addView(arrow,iconParams);
   LinearLayout body=new LinearLayout(this);
   body.setOrientation(LinearLayout.VERTICAL);
