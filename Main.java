@@ -50,7 +50,8 @@ public class Main extends Activity {
  final UpdateInstaller installer=new UpdateInstaller(this);
 
  ScrollView home;
- View planHeader,planBody;
+ View planHeader;
+ SectionBody planBody;
  void tutorial(boolean planOnly){
   startActivityForResult(new Intent(this,Guide.class).putExtra(Guide.PLAN_ONLY,planOnly),Guide.REQUEST);
  }
@@ -61,7 +62,7 @@ public class Main extends Activity {
    return;
   }
   if(request==Guide.REQUEST&&result==RESULT_OK){
-   if(planBody.getVisibility()!=View.VISIBLE)planHeader.performClick();
+   planBody.setExpanded(true);
    home.post(()->home.smoothScrollTo(0,((View)planHeader.getParent()).getTop()-dp(8)));
   }
   if(request==UpdateInstaller.PERMISSION)installer.permissionResult();
@@ -164,20 +165,9 @@ public class Main extends Activity {
   LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(iconSize,iconSize);
   iconParams.setMarginStart(dp(4));
   head.addView(arrow,iconParams);
-  LinearLayout body=new LinearLayout(this);
-  body.setOrientation(LinearLayout.VERTICAL);
+  SectionBody body=new SectionBody(this,title,head,action,arrow);
   body.setPadding(dp(14),0,dp(14),dp(16));
-  body.setVisibility(View.GONE);
   card.addView(body,-1,-2);
-  head.setContentDescription(title+"，展开");
-  head.setFocusable(true);
-  head.setOnClickListener(v->{
-   boolean open=body.getVisibility()!=View.VISIBLE;
-   body.setVisibility(open?View.VISIBLE:View.GONE);
-   action.setText(open?"收起":"展开");
-   arrow.setRotation(open?180f:0f);
-   head.setContentDescription(title+(open?"，收起":"，展开"));
-  });
   box=body;
   return head;
  }
@@ -241,7 +231,7 @@ public class Main extends Activity {
  status.setBackground(Ui.round(this,dark?0xff193354:0xffe1edff,16));
  status.setPadding(dp(16),dp(14),dp(16),dp(14));status.setLineSpacing(dp(4),1f);
 
- planHeader=section("每日计划");planBody=box;
+ planHeader=section("每日计划");planBody=(SectionBody)box;
  enabled=toggle("自动执行真实打卡","enabled");
  enabled.setChecked(a.getBoolean("enabled",true));
  label("亮屏时倒计时执行，锁屏时等解锁确认。星期仅限制自动打卡。",14);
