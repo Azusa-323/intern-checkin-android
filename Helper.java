@@ -29,6 +29,20 @@ public class Helper extends AccessibilityService {
  StringBuilder page;
  final Handler unlockHandler=new Handler(Looper.getMainLooper());
  boolean asking;
+ CheckinEntry entry;
+ AlertDialog successDialog;
+ long visualTime;
+ int screenGeneration;
+ int lastWaitStage=-1;
+ String lastWait="";
+ void trace(String message){
+  log(this,(sim?"模拟":manual?"手动":"每日计划")+" · "+message);
+ }
+ void noteWait(String message){
+  if(stage!=lastWaitStage||!message.equals(lastWait)){
+   trace(message);lastWaitStage=stage;lastWait=message;
+  }
+ }
  void checkUnlock(int tries){
  unlockHandler.removeCallbacksAndMessages(null);
  if(live!=this||busy||target(this)<=0||target(this)>now())return;
@@ -37,6 +51,7 @@ public class Helper extends AccessibilityService {
  }
  BroadcastReceiver unlocked=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
  if(Intent.ACTION_SCREEN_OFF.equals(i.getAction())){
+ dismissSuccess();
  unlockHandler.removeCallbacksAndMessages(null);
  if(asking){clear();schedule(Helper.this);}
  else if(busy&&!sim&&!manual&&stage==-1){
@@ -55,12 +70,10 @@ public class Helper extends AccessibilityService {
  live=this;a=p(this);log(this,"无障碍服务已连接");
  if(target(this)>0&&now()>=target(this))checkUnlock(2);else schedule(this);
  }
- public void onDestroy(){unlockHandler.removeCallbacksAndMessages(null);timer.removeCallbacksAndMessages(null);if(live==this){unregisterReceiver(unlocked);live=null;}clear();super.onDestroy();}
+ public void onDestroy(){dismissSuccess();unlockHandler.removeCallbacksAndMessages(null);timer.removeCallbacksAndMessages(null);if(live==this){unregisterReceiver(unlocked);live=null;}clear();super.onDestroy();}
  public void onInterrupt(){if(busy&&!asking)stop("服务中断");}
  boolean locked(){return screenLocked(this);}
- void ask(boolean test,long expected,long end){
- if(busy||locked())return;
- busy=true;asking=true;sim=test;manual=false;stage=-2;
+ TextView showCard(String heading,String message,int gravity,String[] labels,java.util.function.Consumer<String> onChoice){
  boolean night=Ui.dark(this);
  int inset=Ui.dp(this,12),pad=Ui.dp(this,20);
  overlay=new LinearLayout(this);
@@ -76,13 +89,13 @@ public class Helper extends AccessibilityService {
  card.setPadding(pad,Ui.dp(this,24),pad,pad);
  panel.addView(card,-1,-2);
  TextView title=new TextView(this);
- title.setText(test?"模拟测试时间到了":"打卡时间到了");
+ title.setText(heading);
  title.setTypeface(Typeface.DEFAULT_BOLD);
  title.setTextSize(21);title.setGravity(Gravity.CENTER);
  title.setTextColor(night?0xffedf3ff:0xff162f51);
  card.addView(title,-1,-2);
  TextView detail=new TextView(this);
- detail.setText(test?"只检查页面和定位，不会提交打卡。":"确认后将打开企业微信，尝试提交真实打卡。");
+ detail.setText(message);
  detail.setTextColor(night?0xffc0cde1:0xff415673);
  detail.setLineSpacing(Ui.dp(this,2),1f);
  detail.setTextSize(15);detail.setGravity(Gravity.CENTER);
@@ -92,8 +105,9 @@ public class Helper extends AccessibilityService {
  boolean stack=getResources().getConfiguration().fontScale>1.25f||
    getResources().getConfiguration().screenWidthDp<340;
  if(stack)secondary.setOrientation(LinearLayout.VERTICAL);
- for(String label:test?new String[]{"确认模拟","取消"}:new String[]{"确认运行","推迟"+a.getInt("retry",10)+"分钟","今天跳过"}){
- boolean primary=label.startsWith("确认");
+ for(int index=0;index<labels.length;index++){
+ String label=labels[index];
+ boolean primary=index==0;
  Button b=Ui.button(this,label,primary);
  if(primary)card.addView(b,-1,-2);
  else{
@@ -104,7 +118,25 @@ public class Helper extends AccessibilityService {
   if(!stack&&secondary.getChildCount()>0)item.setMarginStart(Ui.dp(this,10));
   secondary.addView(b,item);
  }
- b.setOnClickListener(v->{
+ b.setOnClickListener(v->onChoice.accept(label));
+ }
+ card.addView(secondary,-1,-2);
+ int width=Math.min(Ui.dp(this,400),getResources().getDisplayMetrics().widthPixels-Ui.dp(this,16));
+ WindowManager.LayoutParams lp=new WindowManager.LayoutParams(width,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
+ lp.gravity=gravity;
+ if(gravity==Gravity.TOP)lp.y=Ui.dp(this,8);
+ getSystemService(WindowManager.class).addView(overlay,lp);
+ return title;
+ }
+ void ask(boolean test,long expected,long end){
+ if(busy||locked())return;
+ busy=true;asking=true;sim=test;manual=false;stage=-2;
+ dismissSuccess();
+ try{
+ showCard(test?"模拟测试时间到了":"打卡时间到了",
+  test?"只检查页面和定位，不会提交打卡。":"确认后将打开企业微信，尝试提交真实打卡。",Gravity.CENTER,
+  test?new String[]{"确认模拟","取消"}:new String[]{"确认运行","推迟"+a.getInt("retry",10)+"分钟","今天跳过"},label->{
+
  if(!asking)return;
  if(locked()||target(this)!=expected||now()<expected||now()>=end||test==a.getBoolean("enabled",false)){clear();schedule(this);return;}
  clear();a.edit().remove("hold").remove("probe").apply();
@@ -118,12 +150,8 @@ public class Helper extends AccessibilityService {
  }
  schedule(this);
  });
- }
- card.addView(secondary,-1,-2);
- int width=Math.min(Ui.dp(this,400),getResources().getDisplayMetrics().widthPixels-Ui.dp(this,16));
- WindowManager.LayoutParams lp=new WindowManager.LayoutParams(width,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
- lp.gravity=Gravity.CENTER;
- try{getSystemService(WindowManager.class).addView(overlay,lp);}catch(Exception e){clear();tell(this,"确认窗口未显示，请检查无障碍");return;}
+
+ }catch(Exception e){clear();tell(this,"确认窗口未显示，请检查无障碍");return;}
  log(this,"已弹窗，等待确认");
  h.post(new Runnable(){public void run(){
  if(!asking)return;
@@ -145,16 +173,18 @@ public class Helper extends AccessibilityService {
  if(!test&&(!state(this).isEmpty()||now()>=time(this,"end",1260))){Toast.makeText(this,"今日已暂停、已完成或已截止",0).show();return;}
  if(locked()){a.edit().putBoolean("locked",true).apply();delay(this);return;}
  busy=true;warned=false;sim=test;manual=immediate;date=day();stage=-1;verified=date.equals(a.getString("checked",""));shot=false;run++;
+ dismissSuccess();entry=new CheckinEntry();lastWaitStage=-1;lastWait="";
+ trace((confirmed?"解锁确认":manual?"主页启动":"定时触发")+"，本地文字识别"+(a.getBoolean("ocr",false)?"已开":"已关"));
  if(test||confirmed){launch();return;} log(this,"开始倒计时 "+a.getInt("count",10)+" 秒");
- overlay=new LinearLayout(this);overlay.setOrientation(1);overlay.setPadding(20,24,20,24);overlay.setBackgroundColor(0xff173b74);
- TextView t=new TextView(this);t.setTextColor(Color.WHITE);t.setTextSize(18);t.setGravity(17);overlay.addView(t);
- LinearLayout row=new LinearLayout(this);overlay.addView(row);
- for(String s:new String[]{"立即执行","推迟"+a.getInt("retry",10)+"分钟","今天跳过"}){
- Button b=Ui.choice(row,s);
- b.setOnClickListener(v->{if(s.startsWith("立即"))launch();else{if(s.startsWith("今天"))mark(this,"已跳过");stop(s);}});
- }
- WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-1,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP;
- try{getSystemService(WindowManager.class).addView(overlay,lp);}catch(Exception e){stop("无法显示倒计时");return;}
+ TextView t;
+ try{
+ t=showCard("实习打卡","倒计时结束后将打开企业微信，尝试提交真实打卡。",Gravity.TOP,
+  new String[]{"立即执行","推迟"+a.getInt("retry",10)+"分钟","今天跳过"},s->{
+   if(!busy||stage!=-1)return;
+   if(s.startsWith("立即"))launch();
+   else{if(s.startsWith("今天"))mark(this,"已跳过");stop(s);}
+  });
+ }catch(Exception e){stop("无法显示倒计时");return;}
  deadline=now()+a.getInt("count",10)*1000L;
  h.post(new Runnable(){public void run(){if(locked()){if(!manual){clear();a.edit().remove("later").apply();hold(Helper.this,target(Helper.this));schedule(Helper.this);}else stop("已锁屏");return;}if(now()>=deadline){launch();return;}t.setText("实习打卡 · "+((deadline-now()+999)/1000)+" 秒后执行");h.postDelayed(this,250);}});
  }
@@ -166,12 +196,35 @@ public class Helper extends AccessibilityService {
  log(this,"请求打开企业微信");startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));deadline=now()+60000;next(0,1200);
  }catch(Exception e){stop("无法启动企业微信，请检查后台弹出权限");}
  }
- void next(int s,int ms){stage=s;since=now();visual.clear();later(ms);}
+ void next(int s,int ms){screenGeneration++;stage=s;since=now();visual.clear();later(ms);}
  void later(int ms){h.postDelayed(this::step,ms);}
  public void onAccessibilityEvent(AccessibilityEvent e){
- if(busy&&stage==7&&WE.contentEquals(String.valueOf(e.getPackageName()))&&e.getText().contains("打卡成功"))success();
+ if(busy&&stage==7&&WE.contentEquals(String.valueOf(e.getPackageName())))success(e.getText().contains("打卡成功"));
  }
- void success(){mark(this,"成功 "+java.time.LocalTime.now().withNano(0));stop("打卡成功");}
+ void dismissSuccess(){
+  if(successDialog!=null){successDialog.dismiss();successDialog=null;}
+ }
+ void success(boolean detected){
+  if(!CheckinEntry.confirmed(busy,sim,stage,detected))return;
+  String time=java.time.LocalTime.now().withNano(0).toString();
+  mark(this,"成功 "+time);
+  stop("打卡成功");
+  if(locked())return;
+  try{
+   dismissSuccess();
+   AlertDialog dialog=new AlertDialog.Builder(this,Ui.dark(this)?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert)
+    .setTitle("打卡成功").setMessage("企业微信已提示打卡成功。\n"+day()+"  "+time)
+    .setPositiveButton("知道了",null).create();
+   Window window=dialog.getWindow();
+   window.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
+   window.setBackgroundDrawable(Ui.round(this,Ui.dark(this)?0xff192737:Color.WHITE,24));
+   dialog.setOnDismissListener(d->{if(successDialog==dialog)successDialog=null;});
+   dialog.show();successDialog=dialog;
+  }catch(RuntimeException e){
+   log(this,"成功弹窗未显示 · "+e.getClass().getSimpleName());
+   Toast.makeText(this,"打卡成功",Toast.LENGTH_LONG).show();
+  }
+ }
  void scan(AccessibilityNodeInfo n,int depth){
  if(n==null||depth>36||page.length()>16000)return;
  if(stage==0&&n.isScrollable()&&!nodes.containsKey("工作台")&&n.getClassName()!=null&&n.getClassName().toString().contains("RecyclerView"))return;
@@ -181,29 +234,55 @@ public class Helper extends AccessibilityService {
  for(int j=0;j<n.getChildCount();j++)scan(n.getChild(j),depth+1);
  }
  boolean has(String s){return page.indexOf(s)>=0||visual.containsKey(s);}
- boolean tap(String key){
+ boolean tap(String key){return tap(key,false);}
+ boolean tap(String key,boolean gesture){
  AccessibilityNodeInfo n=nodes.get(key);Rect r=new Rect();
  if(n!=null){n.getBoundsInScreen(r);
  if(key.equals("打卡")&&r.centerY()<getResources().getDisplayMetrics().heightPixels*.78)return false;
  if(key.equals("点击打卡")&&(r.isEmpty()||!n.isEnabled()))return false;
- for(int j=0;j<4&&n!=null;j++,n=n.getParent())if(n.isClickable()&&n.isEnabled()&&n.performAction(AccessibilityNodeInfo.ACTION_CLICK))return true;
+ if(!gesture)for(int j=0;j<4&&n!=null;j++,n=n.getParent())if(n.isClickable()&&n.isEnabled()&&n.performAction(AccessibilityNodeInfo.ACTION_CLICK))return true;
  }else if(visual.containsKey(key))r=visual.get(key);else return false;
  if(key.equals("打卡")&&r.centerY()<getResources().getDisplayMetrics().heightPixels*.78)return false;
  if(r.isEmpty()||r.height()>getResources().getDisplayMetrics().heightPixels/3)return false;
  Path path=new Path();path.moveTo(r.centerX(),r.centerY());return dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,80)).build(),null,null);
  }
+ boolean bottomTab(){
+  Rect r=new Rect();
+  AccessibilityNodeInfo tab=nodes.get("打卡");
+  if(tab!=null){
+   if(!tab.isEnabled())return false;
+   tab.getBoundsInScreen(r);
+  }else if(visual.containsKey("打卡"))r.set(visual.get("打卡"));
+  int height=getResources().getDisplayMetrics().heightPixels;
+  return !r.isEmpty()&&r.centerY()>=height*.78&&r.centerY()<height;
+ }
  void waitFor(String reason){
- if(now()-since>11000){if(stage==4&&!sim){mark(this,"需核对");}stop(reason);return;}
+ if(now()-since>11000){
+ trace("阶段 "+stage+" 超时，等待 "+(now()-since)/1000+" 秒 · "+reason);
+ if(stage==4&&!sim){mark(this,"需核对");}stop(reason);return;}
  if(a.getBoolean("ocr",false)&&stage>=1&&stage!=4&&!shot&&now()-since>850&&now()-lastShot>750){
- int id=run,step=stage;lastShot=now();shot=true;
+ int id=run,generation=screenGeneration;long captured=SystemClock.elapsedRealtime();lastShot=now();shot=true;
  try{takeScreenshot(0,getMainExecutor(),new TakeScreenshotCallback(){
  public void onFailure(int code){if(id==run)shot=false;}
  public void onSuccess(ScreenshotResult sr){
- android.hardware.HardwareBuffer buf=sr.getHardwareBuffer();
- try{if(id!=run||stage!=step)return;Bitmap raw=Bitmap.wrapHardwareBuffer(buf,sr.getColorSpace());if(raw==null)return;
- Bitmap copy=raw.copy(Bitmap.Config.ARGB_8888,false);raw.recycle();
- new Thread(()->{Map<String,Rect> hits=Reader.read(copy);copy.recycle();h.post(()->{if(id==run&&stage==step)visual=hits;if(id==run)shot=false;});}).start();
- }finally{buf.close();if(id==run&&stage!=step)shot=false;}
+  android.hardware.HardwareBuffer buf=sr.getHardwareBuffer();
+  boolean started=false;
+  try{
+   if(id!=run||screenGeneration!=generation)return;
+   Bitmap raw=Bitmap.wrapHardwareBuffer(buf,sr.getColorSpace());if(raw==null)return;
+   Bitmap copy=raw.copy(Bitmap.Config.ARGB_8888,false);raw.recycle();
+   if(copy==null)return;
+   new Thread(()->{
+    Map<String,Rect> hits=new HashMap<>();
+    try{hits.putAll(Reader.read(copy));}catch(RuntimeException ignored){}finally{copy.recycle();}
+    h.post(()->{
+     if(id!=run)return;
+     if(screenGeneration==generation){visual=hits;visualTime=captured;}
+     shot=false;
+    });
+   }).start();
+   started=true;
+  }finally{buf.close();if(!started&&id==run)shot=false;}
  }});}catch(Exception ex){shot=false;}
  }
  later(350);
@@ -213,35 +292,66 @@ public class Helper extends AccessibilityService {
  try{
  if(locked()||!date.equals(day())||now()>deadline||(!sim&&stage!=7&&(now()>=time(this,"end",1260)||(!manual&&!plannedToday(this))))){stop("任务停止，请检查时间与屏幕状态");return;}
  AccessibilityNodeInfo root=getRootInActiveWindow();
+ if(root==null&&stage>=1&&stage<=3&&now()-since<11000){
+  entry.shouldTap(SystemClock.elapsedRealtime(),stage,false,false,false,false);
+  noteWait("切换页面中，等待无障碍窗口");later(350);return;
+ }
  if(root==null||!WE.equals(String.valueOf(root.getPackageName()))){if(stage==0&&now()-since<20000){if(now()-since>4500&&now()-since<5050&&!warned){warned=true;tell(this,(sim?"模拟 · ":"")+"请在15秒内打开企业微信，助手将继续检查");}later(450);return;}stop(root==null?"无障碍未读取到窗口，请检查服务":"企业微信未到前台，请检查后台弹出权限");return;}
+ if(SystemClock.elapsedRealtime()-visualTime>1500)visual.clear();
  nodes.clear();page=new StringBuilder();scan(root,0);
- if(stage==7){if(has("打卡成功"))success();else waitFor("未见成功提示");return;}
+ if(stage==7){
+  if(has("打卡成功")&&!has("未打卡成功")&&!has("打卡失败")&&!has("未能打卡成功"))success(true);
+  else waitFor("未见成功提示");
+  return;
+ }
  if(has("登录已过期")||has("重新登录")||nodes.containsKey("登录")){stop("请登录企业微信");return;}
  if(stage==4){
  if(has("今日已打卡")||has("今天已打卡")||page.toString().matches(".*"+day()+"[^|]{0,30}(正常打卡|打卡成功).*")){if(!sim)mark(this,"成功 · 明细");stop("明细显示今天已打卡");return;}
- if(has("今日暂无打卡记录")||has("今日未打卡")||has("今天未打卡")){verified=true;performGlobalAction(GLOBAL_ACTION_BACK);next(5,1100);return;}
+ if(has("今日暂无打卡记录")||has("今日未打卡")||has("今天未打卡")){verified=true;trace("明细确认今日未打卡，返回打卡页");performGlobalAction(GLOBAL_ACTION_BACK);next(5,1100);return;}
  waitFor("明细无法判定，请在助手中核对今日状态");return;
  }
- boolean screen=has("点击刷新位置")&&has("本周打卡进度")&&has("点击打卡");
+ boolean refresh=has("点击刷新位置"),progress=has("本周打卡进度"),submit=has("点击打卡");
+ boolean screen=refresh&&progress&&submit;
  if(!screen){
- if(stage==0&&tap("工作台")){next(1,1300);return;}
- if(stage<=1&&tap("学生实习")){next(2,1800);return;}
- if(stage<=2&&has("周志")&&has("首页")&&!has("点击刷新位置")&&tap("打卡")){next(3,1200);return;}
- waitFor("页面识别失败，请检查学生实习入口");return;
+  boolean home=has("首页"),journal=has("周志"),tab=bottomTab();
+  boolean partial=refresh||submit||(progress&&(stage>=3||!home||!journal||!tab));
+  if(stage<=3&&entry.shouldTap(SystemClock.elapsedRealtime(),stage,home,journal,tab,partial)){
+   int attempt=entry.attempts();
+   boolean gesture=attempt==2&&nodes.containsKey("打卡");
+   boolean sent=tap("打卡",gesture);
+   trace("学生实习首页 · "+(attempt==1?"首次点击":"仍未跳转，重试")+"打卡入口 "+attempt+"/"+CheckinEntry.MAX_ATTEMPTS
+    +" · "+(gesture?"入口手势":nodes.containsKey("打卡")?"无障碍":"文字识别")+" · "+(sent?"已发出，等待验证":"点击未被接受"));
+   next(3,750);return;
+  }
+  if(!partial&&!(home&&journal)&&!(stage==1&&tab)){
+   if(stage==0&&tap("工作台")){trace("已点击工作台，等待学生实习入口");next(1,1300);return;}
+   if(stage<=1&&tap("学生实习")){trace("已点击学生实习，等待首页加载");next(2,1800);return;}
+  }
+  String reason;
+  if(partial||stage>=5){
+   reason="打卡页未加载完整，缺少"+(!refresh?"「点击刷新位置」":"")+(!progress?"「本周打卡进度」":"")+(!submit?"「点击打卡」":"");
+  }else if(stage==3){
+   reason="点击入口后仍未确认跳转，已尝试 "+entry.attempts()+" 次";
+  }else if(stage==2||home&&journal){
+   reason="学生实习首页 · "+(!home?"未识别「首页」":!journal?"未识别「周志」":!tab?"未找到可用的底部「打卡」入口":"等待入口稳定");
+  }else reason=stage==0?"等待工作台或学生实习首页":"工作台未识别到「学生实习」入口";
+  noteWait(reason+"（首页"+(home?"✓":"×")+" 周志"+(journal?"✓":"×")+" 底部入口"+(tab?"✓":"×")+"）");
+  waitFor(reason);return;
  }
+ if(stage<=3)noteWait("已验证进入打卡页 · 刷新位置、本周打卡进度、点击打卡均已识别");
  if(has("打卡成功")||has("今日已打卡")){if(!sim)mark(this,"成功 · 页面");stop("页面已有成功提示，未点击");return;}
  if(!verified&&!sim){
- if(has("今日未打卡")||has("今日暂无打卡记录"))verified=true;
- else if(tap("打卡明细")||tap("点击查看打卡明细")){next(4,1200);return;}
+ if(has("今日未打卡")||has("今日暂无打卡记录")){verified=true;trace("页面确认今日未打卡");}
+ else if(tap("打卡明细")||tap("点击查看打卡明细")){trace("进入明细核对今日记录");next(4,1200);return;}
  else {if(now()-since>6000){mark(this,"需核对");stop("请核对今日明细，在助手中确认后再执行");}else waitFor("未找到打卡明细");return;}
  }
- if(stage!=6){if(tap("点击刷新位置"))next(6,2800);else waitFor("无法刷新定位");return;}
+ if(stage!=6){if(tap("点击刷新位置")){trace("已请求刷新位置，等待定位结果");next(6,2800);}else waitFor("无法刷新定位");return;}
  if(!nodes.containsKey("点击打卡")){waitFor("未识别到可操作的打卡控件");return;}
- if(!Policy.normal(page.toString())){waitFor("定位未确认正常，稍后重试");return;}
+ if(!Policy.normal(page.toString())){noteWait("等待定位正常，未提交");waitFor("定位未确认正常，稍后重试");return;}
  if(sim){stop("定位与页面匹配，未提交。正式执行另需核对今日记录");return;}
  if(!state(this).isEmpty()||!verified||!nodes.containsKey("点击打卡")){waitFor("无法验证打卡控件，请手动核对");return;}
  if(!a.edit().putString(day(),"待核实").remove("checked").commit()){stop("记录保存失败");return;}
- if(tap("点击打卡"))next(7,200);else stop("点击未确认");
- }catch(Exception ex){stop("页面处理异常，请核对");}
+ if(tap("点击打卡")){next(7,200);trace("定位及记录核对通过，已点击提交，等待成功提示");}else stop("点击未确认");
+ }catch(Exception ex){trace("阶段 "+stage+" · "+ex.getClass().getSimpleName());stop("页面处理异常，请核对");}
  }
 }

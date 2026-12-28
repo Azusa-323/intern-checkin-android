@@ -15,7 +15,7 @@ final class Reader {
  if((r<125&&g<150&&bl<175)||(g>120&&g>r+45&&g>bl+45)||(bl>175&&r<80&&g<145))mask[i]=rows[y]=true;
  }
  Map<String,boolean[]> templates=new HashMap<>();
- for(String key:new String[]{"工作台","学生实习","周志","打卡","打卡成功","本周打卡进度","点击刷新位置","打卡明细"})templates.put(key,template(key));
+ for(String key:new String[]{"工作台","学生实习","首页","周志","打卡","打卡成功","本周打卡进度","点击刷新位置","打卡明细"})templates.put(key,template(key));
  for(int y=0;y<h;){
  if(!rows[y]){y++;continue;}int top=y++;while(y<h&&rows[y])y++;
  int size=y-top;if(size<12||size>39)continue;
