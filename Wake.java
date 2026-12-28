@@ -110,7 +110,7 @@ public class Wake extends BroadcastReceiver {
  am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,t,pi);
  }
  static void delay(Context c){p(c).edit().putLong("later",Math.min(time(c,"end",1260),now()+60000L*p(c).getInt("retry",10))).apply();schedule(c);}
- public void onReceive(Context c,Intent i){fire(c,i.getAction()==null?"系统闹钟":"系统重新调度");}
+ public void onReceive(Context c,Intent i){if(Journal.ACTION.equals(i.getAction()))return;fire(c,i.getAction()==null?"系统闹钟":"系统重新调度");}
  static long target(Context c){
  SharedPreferences a=p(c);
  if(!a.getBoolean("enabled",false))return a.getLong("probe",0);

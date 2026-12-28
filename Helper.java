@@ -30,12 +30,32 @@ public class Helper extends AccessibilityService {
  final Handler unlockHandler=new Handler(Looper.getMainLooper());
  boolean asking;
  CheckinEntry entry;
+ JournalRun journal;
+ void startJournal(boolean immediate,String text){
+  if(busy||locked()||!Journal.stateFor(a).isEmpty())return;
+  journal=new JournalRun(this,text);
+  busy=true;manual=immediate;sim=false;warned=false;shot=false;date=day();run++;
+  entry=new CheckinEntry();lastWaitStage=-1;lastWait="";
+  trace("开始处理 "+JournalPlan.range(journal.week));
+  if(immediate)launch();
+  else {deadline=now()+60000;next(0,1100);}
+ }
+ void followCheckin(){
+  if(JournalPlan.follow(Journal.follows(a),sim,Journal.editing,Journal.stateFor(a)))startJournal(false,Journal.fresh(a,""));
+ }
+ void alreadyChecked(String source,String message){
+  if(!sim)mark(this,"成功 · "+source);
+  boolean back=stage==4&&JournalPlan.follow(Journal.follows(a),sim,Journal.editing,Journal.stateFor(a));
+  stop(message);
+  if(back)performGlobalAction(GLOBAL_ACTION_BACK);
+  followCheckin();
+ }
  long visualTime;
  int screenGeneration;
  int lastWaitStage=-1;
  String lastWait="";
  void trace(String message){
-  log(this,(sim?"模拟":manual?"手动":"每日计划")+" · "+message);
+  log(this,(journal!=null?"周志":sim?"模拟":manual?"手动":"每日计划")+" · "+message);
  }
  void noteWait(String message){
   if(stage!=lastWaitStage||!message.equals(lastWait)){
@@ -158,9 +178,10 @@ public class Helper extends AccessibilityService {
  h.postDelayed(this,500);
  }});
  }
- void clear(){asking=false;busy=false;run++;h.removeCallbacksAndMessages(null);if(overlay!=null){try{getSystemService(WindowManager.class).removeView(overlay);}catch(Exception e){}overlay=null;}nodes.clear();visual.clear();page=null;}
+ void clear(){journal=null;asking=false;busy=false;run++;h.removeCallbacksAndMessages(null);if(overlay!=null){try{getSystemService(WindowManager.class).removeView(overlay);}catch(Exception e){}overlay=null;}nodes.clear();visual.clear();page=null;}
  void stop(String s){
  if(!busy)return;
+ if(journal!=null){journal.finish(s);return;}
  if(!sim&&state(this).equals("待核实"))s="提交结果待核实，请查看打卡明细，今日暂停自动提交";
  clear();if(!sim&&state(this).isEmpty())delay(this);else schedule(this);tell(this,(sim?"模拟 · ":"")+s);
  }
@@ -186,7 +207,7 @@ public class Helper extends AccessibilityService {
  h.post(new Runnable(){public void run(){if(locked()){if(!manual){clear();a.edit().remove("later").apply();hold(Helper.this,target(Helper.this));schedule(Helper.this);}else stop("已锁屏");return;}if(now()>=deadline){launch();return;}t.setText("实习打卡 · "+((deadline-now()+999)/1000)+" 秒后执行");h.postDelayed(this,250);}});
  }
  void launch(){
- if(!manual&&!sim&&!plannedToday(this)){clear();schedule(this);return;}
+ if(journal==null&&!manual&&!sim&&!plannedToday(this)){clear();schedule(this);return;}
  h.removeCallbacksAndMessages(null);
  if(overlay!=null){getSystemService(WindowManager.class).removeView(overlay);overlay=null;}
  try{Intent i=getPackageManager().getLaunchIntentForPackage(WE);if(i==null){stop("未找到企业微信");return;}
@@ -196,6 +217,9 @@ public class Helper extends AccessibilityService {
  void next(int s,int ms){screenGeneration++;stage=s;since=now();visual.clear();later(ms);}
  void later(int ms){h.postDelayed(this::step,ms);}
  public void onAccessibilityEvent(AccessibilityEvent e){
+ if(journal!=null&&journal.sent&&(e.getEventType()==AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED||e.getEventType()==AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)&&WE.contentEquals(String.valueOf(e.getPackageName()))){
+  for(CharSequence text:e.getText())if(JournalPlan.success(JournalRun.clean(text))){journal.done();return;}
+ }
  if(busy&&stage==7&&WE.contentEquals(String.valueOf(e.getPackageName())))success(e.getText().contains("打卡成功"));
  }
  void success(boolean detected){
@@ -205,6 +229,7 @@ public class Helper extends AccessibilityService {
   clear();
   schedule(this);
   tell(this,"打卡成功 · "+time,Wake.SUCCESS);
+  followCheckin();
  }
  void scan(AccessibilityNodeInfo n,int depth){
  if(n==null||depth>36||page.length()>16000)return;
@@ -271,7 +296,7 @@ public class Helper extends AccessibilityService {
  void step(){
  if(!busy)return;
  try{
- if(locked()||!date.equals(day())||now()>deadline||(!sim&&stage!=7&&(now()>=time(this,"end",1260)||(!manual&&!plannedToday(this))))){stop("任务停止，请检查时间与屏幕状态");return;}
+ if(locked()||!date.equals(day())||now()>deadline||(journal==null&&!sim&&stage!=7&&(now()>=time(this,"end",1260)||(!manual&&!plannedToday(this))))){stop("任务停止，请检查时间与屏幕状态");return;}
  AccessibilityNodeInfo root=getRootInActiveWindow();
  if(root==null&&stage>=1&&stage<=3&&now()-since<11000){
   entry.shouldTap(SystemClock.elapsedRealtime(),stage,false,false,false,false);
@@ -286,8 +311,9 @@ public class Helper extends AccessibilityService {
   return;
  }
  if(has("登录已过期")||has("重新登录")||nodes.containsKey("登录")){stop("请登录企业微信");return;}
+ if(journal!=null){journal.step(root);return;}
  if(stage==4){
- if(has("今日已打卡")||has("今天已打卡")||page.toString().matches(".*"+day()+"[^|]{0,30}(正常打卡|打卡成功).*")){if(!sim)mark(this,"成功 · 明细");stop("明细显示今天已打卡");return;}
+ if(has("今日已打卡")||has("今天已打卡")||page.toString().matches(".*"+day()+"[^|]{0,30}(正常打卡|打卡成功).*")){alreadyChecked("明细","明细显示今天已打卡");return;}
  if(has("今日暂无打卡记录")||has("今日未打卡")||has("今天未打卡")){verified=true;trace("明细确认今日未打卡，返回打卡页");performGlobalAction(GLOBAL_ACTION_BACK);next(5,1100);return;}
  waitFor("明细无法判定，请在助手中核对今日状态");return;
  }
@@ -320,7 +346,7 @@ public class Helper extends AccessibilityService {
   waitFor(reason);return;
  }
  if(stage<=3)noteWait("已验证进入打卡页 · 刷新位置、本周打卡进度、点击打卡均已识别");
- if(has("打卡成功")||has("今日已打卡")){if(!sim)mark(this,"成功 · 页面");stop("页面已有成功提示，未点击");return;}
+ if(has("今日已打卡")||nodes.containsKey("打卡成功")||visual.containsKey("打卡成功")&&!has("未打卡成功")&&!has("未能打卡成功")&&!has("打卡失败")){alreadyChecked("页面","页面已有成功提示，未点击");return;}
  if(!verified&&!sim){
  if(has("今日未打卡")||has("今日暂无打卡记录")){verified=true;trace("页面确认今日未打卡");}
  else if(tap("打卡明细")||tap("点击查看打卡明细")){trace("进入明细核对今日记录");next(4,1200);return;}

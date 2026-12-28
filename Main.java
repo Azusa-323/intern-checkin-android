@@ -83,7 +83,9 @@ public class Main extends Activity {
    pulse.cancel();signal.setAlpha(1f);
   }
  }
+ JournalPanel journalPanel;
  void refresh(){
+  if(journalPanel!=null)journalPanel.refresh();
   LocalDate date=LocalDate.now();
   int w=weeklyCount(a,date),m=0;
   for(int i=0;i<date.getDayOfMonth();i++)
@@ -331,6 +333,8 @@ public class Main extends Activity {
    dialog("检查设置","请使用 08:30 格式，开始早于截止，间隔 1–180 分钟，倒计时 1–120 秒。");
   }
  });
+ Journal.cancelLegacyAlarm(this);
+ journalPanel=new JournalPanel(this);
  section("手动打卡与模拟");
  manualBody=(SectionBody)box;
  button("30 秒后模拟 · 不提交",()->{
