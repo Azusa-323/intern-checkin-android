@@ -282,7 +282,7 @@ public class Main extends Activity {
    checkUpdate(false);
  }
  public void onCreate(Bundle b){
- super.onCreate(b);if(getActionBar()!=null)getActionBar().hide();
+ super.onCreate(b);Wake.channels(this);if(getActionBar()!=null)getActionBar().hide();
  a=p(this);dark=(getResources().getConfiguration().uiMode&48)==32;
  SharedPreferences.Editor clean=a.edit();for(String k:a.getAll().keySet())if(k.matches("[0-9]{4}-..-..")&&k.compareTo(LocalDate.now().minusDays(89).toString())<0)clean.remove(k);clean.apply();
  ScrollView sc=new ScrollView(this);home=sc;box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(18),dp(24),dp(18),dp(56));sc.addView(box);setContentView(sc);
@@ -354,7 +354,7 @@ public class Main extends Activity {
   a.edit().putBoolean("ocr",ocr.isChecked()).putString("token",token.getText().toString().trim()).apply();
   Toast.makeText(this,"识别与推送设置已保存",Toast.LENGTH_SHORT).show();
  });
- button("测试通知",()->tell(this,"通知测试成功"));
+ button("测试通知",()->tell(this,"通知测试成功",Wake.TEST));
  section("权限与教程");
  button("使用教程与权限检查",()->tutorial(false));
  button("每日计划使用教程",()->tutorial(true));

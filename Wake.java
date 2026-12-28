@@ -36,12 +36,34 @@ public class Wake extends BroadcastReceiver {
  for(String line:a.getString("history","").split("\n"))if(line.compareTo(limit)>=0)b.append(line).append('\n');
  a.edit().putString("history",b.toString()).apply();
  }
- static void tell(Context c,String s){
+ static final int TASK=1,SUCCESS=2,TEST=3;
+ static final String TASK_CHANNEL="task",SUCCESS_CHANNEL="checkin_success";
+ static void channels(Context c){
+  NotificationManager n=c.getSystemService(NotificationManager.class);
+  n.createNotificationChannel(new NotificationChannel(TASK_CHANNEL,"任务状态",NotificationManager.IMPORTANCE_HIGH));
+  NotificationChannel success=new NotificationChannel(SUCCESS_CHANNEL,"打卡成功",NotificationManager.IMPORTANCE_HIGH);
+  success.setDescription("打卡完成时显示通知，也用于测试横幅");
+  n.createNotificationChannel(success);
+ }
+ static void tell(Context c,String s){tell(c,s,TASK);}
+ static void tell(Context c,String s,int kind){
  log(c,s);
  NotificationManager n=c.getSystemService(NotificationManager.class);
- n.createNotificationChannel(new NotificationChannel("task","任务状态",4));
- PendingIntent open=PendingIntent.getActivity(c,1,new Intent(c,Main.class),PendingIntent.FLAG_IMMUTABLE);
- try{n.notify(1,new Notification.Builder(c,"task").setSmallIcon(R.drawable.icon).setContentTitle("实习打卡助手").setContentText(s).setStyle(new Notification.BigTextStyle().bigText(s)).setContentIntent(open).setAutoCancel(true).build());}catch(Exception ignored){}
+ try{
+  channels(c);
+  boolean completion=kind==SUCCESS||kind==TEST;
+  String channel=completion?SUCCESS_CHANNEL:TASK_CHANNEL;
+  String title=kind==SUCCESS?"打卡成功":kind==TEST?"通知测试":"实习打卡助手";
+  String text=kind==SUCCESS?"企业微信已确认本次打卡 · "+day():kind==TEST?"这是打卡成功通知的预览，未执行打卡。":s;
+  PendingIntent open=PendingIntent.getActivity(c,1,new Intent(c,Main.class),PendingIntent.FLAG_IMMUTABLE);
+  Notification notification=new Notification.Builder(c,channel)
+    .setSmallIcon(completion?R.drawable.ic_checkin:R.drawable.icon)
+    .setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
+    .setShowWhen(true).setWhen(now()).setContentIntent(open).setAutoCancel(true).build();
+  if(n.areNotificationsEnabled()&&n.getNotificationChannel(channel).getImportance()!=NotificationManager.IMPORTANCE_NONE)
+   n.notify(kind,notification);
+  else log(c,"系统通知未开启 · "+title);
+ }catch(RuntimeException e){log(c,"通知发送失败 · "+e.getClass().getSimpleName());}
  SharedPreferences a=p(c); String token=a.getString("token","").trim();
  if(token.isEmpty()||s.startsWith("模拟"))return;
  String msg=LocalDateTime.now().withNano(0)+" "+s;

@@ -53,17 +53,22 @@ final class Ui {
 
  static boolean notifications(Context c){
   android.app.NotificationManager m=c.getSystemService(android.app.NotificationManager.class);
-  android.app.NotificationChannel ch=m.getNotificationChannel("task");
-  return m.areNotificationsEnabled()&&(ch==null||ch.getImportance()!=0);
+  return m.areNotificationsEnabled()&&!blocked(m,Wake.TASK_CHANNEL)&&!blocked(m,Wake.SUCCESS_CHANNEL);
+ }
+ static boolean blocked(android.app.NotificationManager m,String id){
+  android.app.NotificationChannel channel=m.getNotificationChannel(id);
+  return channel!=null&&channel.getImportance()==android.app.NotificationManager.IMPORTANCE_NONE;
  }
  static void notificationSettings(android.app.Activity c){
   if(android.os.Build.VERSION.SDK_INT>=33&&c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0&&!Wake.p(c).getBoolean("askedNotify",false)){
    Wake.p(c).edit().putBoolean("askedNotify",true).apply();
    c.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);return;
   }
-  android.app.NotificationChannel channel=c.getSystemService(android.app.NotificationManager.class).getNotificationChannel("task");
+  android.app.NotificationManager manager=c.getSystemService(android.app.NotificationManager.class);
+  String channel=blocked(manager,Wake.TASK_CHANNEL)?Wake.TASK_CHANNEL:
+    blocked(manager,Wake.SUCCESS_CHANNEL)?Wake.SUCCESS_CHANNEL:null;
   Intent i=new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,c.getPackageName());
-  if(channel!=null&&channel.getImportance()==0)i.setAction(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID,"task");
+  if(manager.areNotificationsEnabled()&&channel!=null)i.setAction(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID,channel);
   try{c.startActivity(i);}catch(Exception e){Toast.makeText(c,"请在系统设置中搜索应用通知",1).show();}
  }
 }

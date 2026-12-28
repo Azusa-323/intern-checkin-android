@@ -30,7 +30,6 @@ public class Helper extends AccessibilityService {
  final Handler unlockHandler=new Handler(Looper.getMainLooper());
  boolean asking;
  CheckinEntry entry;
- AlertDialog successDialog;
  long visualTime;
  int screenGeneration;
  int lastWaitStage=-1;
@@ -51,7 +50,6 @@ public class Helper extends AccessibilityService {
  }
  BroadcastReceiver unlocked=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
  if(Intent.ACTION_SCREEN_OFF.equals(i.getAction())){
- dismissSuccess();
  unlockHandler.removeCallbacksAndMessages(null);
  if(asking){clear();schedule(Helper.this);}
  else if(busy&&!sim&&!manual&&stage==-1){
@@ -70,7 +68,7 @@ public class Helper extends AccessibilityService {
  live=this;a=p(this);log(this,"无障碍服务已连接");
  if(target(this)>0&&now()>=target(this))checkUnlock(2);else schedule(this);
  }
- public void onDestroy(){dismissSuccess();unlockHandler.removeCallbacksAndMessages(null);timer.removeCallbacksAndMessages(null);if(live==this){unregisterReceiver(unlocked);live=null;}clear();super.onDestroy();}
+ public void onDestroy(){unlockHandler.removeCallbacksAndMessages(null);timer.removeCallbacksAndMessages(null);if(live==this){unregisterReceiver(unlocked);live=null;}clear();super.onDestroy();}
  public void onInterrupt(){if(busy&&!asking)stop("服务中断");}
  boolean locked(){return screenLocked(this);}
  TextView showCard(String heading,String message,int gravity,String[] labels,java.util.function.Consumer<String> onChoice){
@@ -131,7 +129,6 @@ public class Helper extends AccessibilityService {
  void ask(boolean test,long expected,long end){
  if(busy||locked())return;
  busy=true;asking=true;sim=test;manual=false;stage=-2;
- dismissSuccess();
  try{
  showCard(test?"模拟测试时间到了":"打卡时间到了",
   test?"只检查页面和定位，不会提交打卡。":"确认后将打开企业微信，尝试提交真实打卡。",Gravity.CENTER,
@@ -173,7 +170,7 @@ public class Helper extends AccessibilityService {
  if(!test&&(!state(this).isEmpty()||now()>=time(this,"end",1260))){Toast.makeText(this,"今日已暂停、已完成或已截止",0).show();return;}
  if(locked()){a.edit().putBoolean("locked",true).apply();delay(this);return;}
  busy=true;warned=false;sim=test;manual=immediate;date=day();stage=-1;verified=date.equals(a.getString("checked",""));shot=false;run++;
- dismissSuccess();entry=new CheckinEntry();lastWaitStage=-1;lastWait="";
+ entry=new CheckinEntry();lastWaitStage=-1;lastWait="";
  trace((confirmed?"解锁确认":manual?"主页启动":"定时触发")+"，本地文字识别"+(a.getBoolean("ocr",false)?"已开":"已关"));
  if(test||confirmed){launch();return;} log(this,"开始倒计时 "+a.getInt("count",10)+" 秒");
  TextView t;
@@ -201,29 +198,13 @@ public class Helper extends AccessibilityService {
  public void onAccessibilityEvent(AccessibilityEvent e){
  if(busy&&stage==7&&WE.contentEquals(String.valueOf(e.getPackageName())))success(e.getText().contains("打卡成功"));
  }
- void dismissSuccess(){
-  if(successDialog!=null){successDialog.dismiss();successDialog=null;}
- }
  void success(boolean detected){
   if(!CheckinEntry.confirmed(busy,sim,stage,detected))return;
   String time=java.time.LocalTime.now().withNano(0).toString();
   mark(this,"成功 "+time);
-  stop("打卡成功");
-  if(locked())return;
-  try{
-   dismissSuccess();
-   AlertDialog dialog=new AlertDialog.Builder(this,Ui.dark(this)?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert)
-    .setTitle("打卡成功").setMessage("企业微信已提示打卡成功。\n"+day()+"  "+time)
-    .setPositiveButton("知道了",null).create();
-   Window window=dialog.getWindow();
-   window.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
-   window.setBackgroundDrawable(Ui.round(this,Ui.dark(this)?0xff192737:Color.WHITE,24));
-   dialog.setOnDismissListener(d->{if(successDialog==dialog)successDialog=null;});
-   dialog.show();successDialog=dialog;
-  }catch(RuntimeException e){
-   log(this,"成功弹窗未显示 · "+e.getClass().getSimpleName());
-   Toast.makeText(this,"打卡成功",Toast.LENGTH_LONG).show();
-  }
+  clear();
+  schedule(this);
+  tell(this,"打卡成功 · "+time,Wake.SUCCESS);
  }
  void scan(AccessibilityNodeInfo n,int depth){
  if(n==null||depth>36||page.length()>16000)return;
