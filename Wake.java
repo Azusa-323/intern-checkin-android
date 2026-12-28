@@ -14,9 +14,17 @@ public class Wake extends BroadcastReceiver {
  static void mark(Context c,String s){p(c).edit().putString(day(),s).commit();}
  static long now(){return System.currentTimeMillis();}
  static long time(Context c,String k,int d){return LocalDate.now().atStartOfDay().plusMinutes(p(c).getInt(k,d)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();}
+ static boolean weeklyLimit(SharedPreferences a){return a.getBoolean("weeklyLimit",true);}
+ static int weeklyCount(SharedPreferences a,LocalDate today){
+  return Plan.successesThisWeek(today,key->a.getString(key,""));
+ }
+ static boolean capped(SharedPreferences a,LocalDate today){
+  return weeklyLimit(a)&&Plan.reached(true,weeklyCount(a,today));
+ }
  static boolean plannedToday(Context c){
   SharedPreferences a=p(c);
-  return a.getBoolean("enabled",false)&&Plan.selected(a.getInt("days",Plan.ALL),LocalDate.now().getDayOfWeek().getValue());
+  LocalDate today=LocalDate.now();
+  return a.getBoolean("enabled",false)&&Plan.selected(a.getInt("days",Plan.ALL),today.getDayOfWeek().getValue())&&!capped(a,today);
  }
  static boolean due(Context c){
  SharedPreferences a=p(c);
@@ -50,7 +58,8 @@ public class Wake extends BroadcastReceiver {
  static String format(long t){return Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm:ss"));}
  static String summary(Context c){
  SharedPreferences a=p(c);long t=a.getLong("next",0);
- return (target(c)>0&&a.getLong("hold",0)==target(c)?"待解锁确认\n":"")+(precise(c)?"精确闹钟已授权":"未授权精确闹钟，可能延迟")+(t>0?"\n下次检查  "+format(t):"");
+ long requested=target(c);
+ return (requested>0&&a.getLong("hold",0)==requested?"\n待解锁确认":"")+(t>0?"\n下次检查  "+format(t):"");
  }
  static void schedule(Context c){
  AlarmManager am=c.getSystemService(AlarmManager.class);
@@ -60,7 +69,7 @@ public class Wake extends BroadcastReceiver {
  if(a.getBoolean("enabled",false)){
  long start=time(c,"start",510),end=time(c,"end",1260);
  LocalDate today=LocalDate.now();
- int offset=Plan.daysUntilNext(a.getInt("days",Plan.ALL),today.getDayOfWeek().getValue());
+ int offset=Plan.nextOffset(a.getInt("days",Plan.ALL),today.getDayOfWeek().getValue(),capped(a,today));
  if(offset>0){
   long nextDay=today.plusDays(offset).atStartOfDay().plusMinutes(a.getInt("start",510))
     .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();

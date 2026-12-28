@@ -37,10 +37,80 @@ public class Main extends Activity {
  void confirm(String s,Runnable r){new AlertDialog.Builder(this).setMessage(s).setPositiveButton("确认",(d,i)->r.run()).setNegativeButton("取消",null).show();}
  void settings(String s){try{Intent i=new Intent(s);if(!s.equals(Settings.ACTION_ACCESSIBILITY_SETTINGS))i.setData(Uri.parse("package:"+getPackageName()));startActivity(i);}catch(Exception e){dialog("请手动打开系统设置","搜索相应权限");}}
  void runTask(boolean sim){if(Helper.live==null)dialog("无障碍未连接","请先在下方开启无障碍服务。");else Helper.live.begin(sim,true);}
+ TextView autoStatus,permissions,planInfo;
+ View signal;
+ android.animation.ObjectAnimator pulse;
+ final Handler statusHandler=new Handler(Looper.getMainLooper());
+ final Runnable statusTick=new Runnable(){
+  public void run(){
+   if(!resumed)return;
+   refresh();
+   statusHandler.postDelayed(this,3000);
+  }
+ };
+ TextView statusLine(LinearLayout parent){
+  TextView line=new TextView(this);
+  line.setTextSize(15);line.setTextColor(dark?0xffc6ddff:0xff17437d);
+  line.setLineSpacing(dp(4),1f);
+  parent.addView(line,-1,-2);
+  return line;
+ }
+ void createStatus(){
+  LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+  card.setBackground(Ui.round(this,dark?0xff193354:0xffe1edff,16));
+  card.setPadding(dp(16),dp(14),dp(16),dp(14));add(card);
+  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+  row.setBaselineAligned(false);card.addView(row,-1,-2);
+  autoStatus=new TextView(this);autoStatus.setTextSize(16);
+  autoStatus.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+  row.addView(autoStatus,-2,-2);
+  signal=new View(this);signal.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+  signal.setBackground(Ui.round(this,dark?0xff66e5ab:0xff12945b,8));
+  LinearLayout.LayoutParams dot=new LinearLayout.LayoutParams(dp(8),dp(8));dot.setMarginStart(dp(7));
+  row.addView(signal,dot);
+  pulse=android.animation.ObjectAnimator.ofFloat(signal,View.ALPHA,1f,0.25f);
+  pulse.setDuration(850);pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+  pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+  status=statusLine(card);status.setPadding(0,dp(7),0,0);
+  planInfo=statusLine(card);planInfo.setPadding(0,dp(4),0,0);
+  permissions=statusLine(card);permissions.setPadding(0,dp(6),0,0);
+ }
+ void updateSignal(boolean visible){
+  signal.setVisibility(visible?View.VISIBLE:View.GONE);
+  if(visible&&resumed&&android.animation.ValueAnimator.areAnimatorsEnabled()){
+   if(!pulse.isStarted())pulse.start();
+  }else{
+   pulse.cancel();signal.setAlpha(1f);
+  }
+ }
  void refresh(){
- int w=0,m=0;LocalDate date=LocalDate.now();
- for(int i=0;i<31;i++){LocalDate d=date.minusDays(i);if(a.getString(d.toString(),"").startsWith("成功")){if(i<date.getDayOfWeek().getValue())w++;if(i<date.getDayOfMonth())m++;}}
- status.setText("今日   "+(state(this).isEmpty()?(plannedToday(this)?"未完成":"无自动计划"):state(this))+"\n本周 "+w+" 天    本月 "+m+" 天   ·   本机记录\n"+(Helper.live==null?"无障碍未连接":"无障碍已连接")+"  ·  "+(Ui.notifications(this)?"通知已开":"通知已关")+"\n"+(a.getBoolean("enabled",false)?"自动打卡已开":"自动打卡已关")+"   "+clock(a.getInt("start",510))+" – "+clock(a.getInt("end",1260))+"\n"+Plan.describe(a.getInt("days",Plan.ALL))+"\n"+summary(this));
+  LocalDate date=LocalDate.now();
+  int w=weeklyCount(a,date),m=0;
+  for(int i=0;i<date.getDayOfMonth();i++)
+   if(a.getString(date.minusDays(i).toString(),"").startsWith("成功"))m++;
+  boolean on=a.getBoolean("enabled",false),limited=weeklyLimit(a);
+  boolean done=on&&Plan.reached(limited,w);
+  boolean service=Helper.live!=null,notify=Ui.notifications(this),alarm=precise(this);
+  boolean ready=service&&notify&&alarm;
+  int red=dark?0xffffa7a7:0xffb4232a,green=dark?0xff6fe7af:0xff087348;
+  autoStatus.setText(on?"自动打卡已开":"自动打卡已关");
+  autoStatus.setTextColor(!ready?red:on?green:dark?0xffb4c6db:0xff536579);
+  updateSignal(on&&ready);
+  String today=state(this);
+  if(today.isEmpty())today=done?"自动跳过":plannedToday(this)?"未完成":"无自动计划";
+  status.setText("今日   "+today+"\n本周 "+w+" 天    本月 "+m+" 天   ·   本机记录");
+  String limitText=done?"\n本周已达标，剩余日期自动跳过":on&&limited?"\n本周进度  "+w+" / 2":"";
+  planInfo.setText(Plan.describe(a.getInt("days",Plan.ALL))+"   "+clock(a.getInt("start",510))+" – "+clock(a.getInt("end",1260))
+   +limitText+summary(this));
+  android.text.SpannableStringBuilder labels=new android.text.SpannableStringBuilder();
+  String[] names={service?"无障碍已连接":"无障碍未连接",notify?"通知已开":"通知已关",alarm?"精确闹钟已授权":"精确闹钟未授权，可能延迟"};
+  boolean[] ok={service,notify,alarm};
+  for(int i=0;i<names.length;i++){
+   if(i>0)labels.append(i==1?"  ·  ":"\n");
+   int start=labels.length();labels.append(names[i]);
+   if(!ok[i])labels.setSpan(new android.text.style.ForegroundColorSpan(red),start,labels.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  }
+  permissions.setText(labels);
  }
  String version;
  boolean checking, manualCheck, resumed;
@@ -116,7 +186,7 @@ public class Main extends Activity {
    .setNegativeButton("稍后再说",null).show();
  }
 
- protected void onPause(){resumed=false;super.onPause();}
+ protected void onPause(){resumed=false;statusHandler.removeCallbacks(statusTick);updateSignal(false);super.onPause();}
  protected void onDestroy(){
   installer.cancel();
   if(notice!=null){notice.setOnDismissListener(null);notice.dismiss();}
@@ -124,7 +194,7 @@ public class Main extends Activity {
   super.onDestroy();
  }
  protected void onResume(){
-  super.onResume();resumed=true;schedule(this);refresh();
+  super.onResume();resumed=true;schedule(this);statusHandler.removeCallbacks(statusTick);statusTick.run();
   if(installer.active()){installer.resume();return;}
   if(!a.contains("enabled"))enabled.setChecked(false);
   else if(!initialized){enabled.setChecked(a.getBoolean("enabled",true));initialized=true;}
@@ -227,14 +297,14 @@ public class Main extends Activity {
  sc.setBackgroundColor(dark?0xff101925:0xfff3f6fc);
  TextView title=label("实习打卡助手",26);
  title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
- status=label("",15);status.setTextColor(dark?0xffc6ddff:0xff17437d);
- status.setBackground(Ui.round(this,dark?0xff193354:0xffe1edff,16));
- status.setPadding(dp(16),dp(14),dp(16),dp(14));status.setLineSpacing(dp(4),1f);
-
+ createStatus();
  planHeader=section("每日计划");planBody=(SectionBody)box;
  enabled=toggle("自动执行真实打卡","enabled");
  enabled.setChecked(a.getBoolean("enabled",true));
  label("亮屏时倒计时执行，锁屏时等解锁确认。星期仅限制自动打卡。",14);
+ Switch limit=toggle("每周成功 2 次后自动跳过","weeklyLimit");
+ limit.setChecked(weeklyLimit(a));
+ label("按本机周一至周日的成功记录计算，同一天只算一次。达标后本周不再自动打卡，仍可手动执行。",14);
  label("每周打卡日 · 可多选",15);
  CheckBox[] days=Ui.weekdayFields(box,a.getInt("days",Plan.ALL));
  EditText start=field("开始时间 · HH:mm",clock(a.getInt("start",510))),
@@ -250,9 +320,9 @@ public class Main extends Activity {
    if(x>=y)throw new IllegalArgumentException();
    SharedPreferences.Editor edit=a.edit();
    if(x!=a.getInt("start",510)||y!=a.getInt("end",1260)||mask!=a.getInt("days",Plan.ALL)
-      ||enabled.isChecked()!=a.getBoolean("enabled",false))
+      ||enabled.isChecked()!=a.getBoolean("enabled",false)||limit.isChecked()!=weeklyLimit(a))
     edit.remove("later").remove("locked").remove("hold").remove("warn");
-   edit.remove("probe").putInt("days",mask).putInt("start",x).putInt("end",y)
+   edit.remove("probe").putBoolean("weeklyLimit",limit.isChecked()).putInt("days",mask).putInt("start",x).putInt("end",y)
     .putInt("retry",r).putInt("count",n).putBoolean("enabled",enabled.isChecked()).apply();
    schedule(this);
    log(this,enabled.isChecked()?"已保存计划 "+format(a.getLong("next",0)):"已关闭自动任务");

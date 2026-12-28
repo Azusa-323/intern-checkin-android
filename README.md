@@ -4,6 +4,12 @@
 
 [下载最新安装包](https://github.com/Azusa-323/intern-checkin-android/releases/latest) · [安装及权限指南](GUIDE.md)
 
+## v1.6 每周次数与状态提醒
+
+「每日计划」中的「每周成功 2 次后自动跳过」默认开启，升级前本周的本机记录也计入。按周一到周日的成功日期去重，含手动、自动及人工核实成功。达到两次后，下次自动检查直接排到下周第一个勾选日。手动和模拟不受此开关影响。需要每天自动打卡时请关闭此开关并保存。
+
+自动打卡开启且无障碍、通知、精确闹钟就绪时显示绿字和闪烁绿点。权限不全时状态及对应项目标红。厂商自启动和后台设置需要单独核对。
+
 ## v1.5 入口跳转与结果提示
 
 「每日计划」「立即执行」和模拟共用入口验证。识别到稳定的「首页」「周志」和底部「打卡」后才尝试进入。若点击后仍停留在原首页，每次至少间隔 3 秒，最多补试两次。页面出现打卡页加载标志时停止重复导航。最终的「点击打卡」只尝试一次，结果不明确时暂停并提示核对。
@@ -57,7 +63,7 @@ v0.6 使用新的本地签名。若旧版签名不同，无法直接覆盖安装
 ./build.ps1 -Tools 'D:/Android/sdk/build-tools/35.0.0' -Platform 'D:/Android/sdk/platforms/android-35'
 $tests = (Get-ChildItem tests/*.java).FullName
 javac -encoding UTF-8 -d checks Plan.java CheckinEntry.java SectionTiming.java Practice.java Policy.java GuideFlow.java Release.java UpdateNetwork.java ApkDownload.java $tests
-foreach ($name in 'PlanTest','PolicyTest','UnlockTest','GuideTest','ReleaseTest','WeekTest','DownloadTest','PracticeTest','SectionTimingTest','CheckinEntryTest') {
+foreach ($name in 'PlanTest','PolicyTest','UnlockTest','GuideTest','ReleaseTest','WeekTest','DownloadTest','PracticeTest','SectionTimingTest','CheckinEntryTest','WeeklyLimitTest') {
     java -cp checks "cn.local.intern.$name"
     if ($LASTEXITCODE) { throw "Failed $name" }
 }

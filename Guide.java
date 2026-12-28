@@ -70,7 +70,7 @@ public class Guide extends Activity {
   "先登录企业微信，确认能打开「工作台 → 学生实习 → 打卡」。定位权限由企业微信申请。模拟只检查页面和定位，不会点击提交。",
   "下面是练习区。可以放心点选和保存，练习不会修改真实计划或提交打卡。"};
   line(body,titles[page],26,ink(),25);line(body,tips[page],16,muted(),10);
-  if(!prefs.contains("enabled"))line(body,"完成新手教程后，默认每天 08:30–21:00 自动真实打卡。可在主页「每日计划」修改。",14,night?0xffffc983:0xff924400,10);
+  if(!prefs.contains("enabled"))line(body,"完成新手教程后，默认在 08:30–21:00 自动真实打卡，每周成功 2 次后跳过其余日期。可在主页「每日计划」修改。",14,night?0xffffc983:0xff924400,10);
   if(page!=PLAN&&prefs.getBoolean("enabled",false))line(body,"原有自动计划仍在运行。测试前请先到主页关闭自动执行并保存。",14,night?0xffffc983:0xff924400,10);
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(17),dp(14),dp(17),dp(18));
   card.setBackground(Ui.round(this,night?0xff1b2a3c:0xffffffff,18));add(body,card,18);
@@ -122,6 +122,9 @@ public class Guide extends Activity {
   line(card,"① 打开下面的开关，试着安排工作日打卡。",15,ink(),12);
   Switch enabled=new Switch(this);
   enabled.setText("自动执行真实打卡（练习）");enabled.setMinimumHeight(dp(48));add(card,enabled,4);
+  Switch limit=new Switch(this);
+  limit.setText("每周成功 2 次后自动跳过（练习）");limit.setChecked(Wake.weeklyLimit(prefs));limit.setMinimumHeight(dp(48));add(card,limit,4);
+  line(card,"开启后，如果周一和周三分别成功一次，本周其余日期就会跳过。下周按勾选的日期恢复，仍可手动打卡。",15,muted(),5);
   line(card,"② 点「周一至周五」，看看周六、周日是否取消勾选。也可以逐天选择。",15,ink(),12);
   line(card,"每周打卡日 · 可多选",15,muted(),12);
   CheckBox[] days=Ui.weekdayFields(card,Plan.ALL);
@@ -140,6 +143,7 @@ public class Guide extends Activity {
    try{
     result=Practice.preview(enabled.isChecked(),mask,start.getText().toString(),end.getText().toString(),
       retry.getText().toString(),count.getText().toString());
+    if(enabled.isChecked())result+=limit.isChecked()?"\n每周成功 2 次后跳过":"\n每周次数不限";
    }catch(IllegalArgumentException e){
     new AlertDialog.Builder(this).setTitle("再试一次").setMessage(e.getMessage()).setPositiveButton("返回练习",null).show();
     return;

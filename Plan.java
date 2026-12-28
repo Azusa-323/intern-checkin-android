@@ -1,5 +1,20 @@
 package cn.local.intern;
+import java.time.LocalDate;
+import java.util.function.Function;
+
 final class Plan {
+ static int successesThisWeek(LocalDate today, Function<String,String> record){
+  int count=0;
+  for(int i=0;i<today.getDayOfWeek().getValue();i++)
+   if(record.apply(today.minusDays(i).toString()).startsWith("成功"))count++;
+  return count;
+ }
+ static boolean reached(boolean limit,int successes){return limit&&successes>=2;}
+ static int nextOffset(int days,int weekday,boolean reached){
+  if(!reached)return daysUntilNext(days,weekday);
+  for(int next=1;next<=7;next++)if(selected(days,next))return 7-weekday+next;
+  return 0;
+ }
  static final int ALL=127;
  static boolean selected(int days,int weekday){
   return (days & (1 << (weekday-1)))!=0;
